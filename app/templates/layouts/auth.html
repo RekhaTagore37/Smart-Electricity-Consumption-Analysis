@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "components/icons.html" import icon %}
+{% block page_id %}static{% endblock %}
+{% block layout %}
+<main id="main" class="grid min-h-screen lg:grid-cols-[1fr_1.05fr]">
+  <div class="flex flex-col px-4 py-6 sm:px-10">
+    <div class="flex items-center justify-between" data-animate="nav">
+      <a href="{{ url_for('main.index') }}" class="flex items-center gap-2.5 font-display font-semibold tracking-tight">
+        <span class="grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-ink shadow-soft">{{ icon('zap', 'h-4 w-4') }}</span>Smart Electricity
+      </a>
+      <button type="button" class="btn btn-ghost btn-icon-only" data-theme-toggle aria-label="Toggle dark mode">
+        <span class="dark:hidden">{{ icon('moon', 'h-4 w-4') }}</span><span class="hidden dark:inline">{{ icon('sun', 'h-4 w-4') }}</span>
+      </button>
+    </div>
+    <div class="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-12">
+      {% block form %}{% endblock %}
+    </div>
+  </div>
+  <aside class="relative hidden overflow-hidden bg-ink lg:block" aria-hidden="true">
+    <div class="absolute inset-0 opacity-30 [background-image:linear-gradient(rgb(255_255_255/.08)_1px,transparent_1px),linear-gradient(90deg,rgb(255_255_255/.08)_1px,transparent_1px)] [background-size:44px_44px]"></div>
+    <div class="absolute -right-24 top-10 h-96 w-96 rounded-full bg-primary/50 blur-3xl"></div>
+    <div class="absolute -bottom-20 left-10 h-80 w-80 rounded-full bg-accent/30 blur-3xl"></div>
+    <div class="relative flex h-full flex-col justify-end p-12 text-bg">
+      <svg viewBox="0 0 400 140" class="mb-10 w-full max-w-md text-bg/80" fill="none" stroke="currentColor" stroke-width="2" data-animate="hero">
+        <path d="M0 100 C40 100 50 40 90 40 S140 110 180 95 S240 20 280 30 S340 90 400 60" stroke-linecap="round"/>
+        <path d="M0 120 C60 118 120 112 180 108 S300 96 400 88" class="text-accent" stroke="currentColor" stroke-dasharray="6 6" stroke-linecap="round"/>
+      </svg>
+      <p class="font-display text-[1.75rem] font-semibold leading-tight tracking-tight" data-animate="hero">Decompose the noise.<br>Forecast the month.<br>Stay under the limit.</p>
+      <p class="mt-4 max-w-sm text-sm text-bg/60" data-animate="hero">Hybrid MCEEMDAN – Shannon entropy – LSTM forecasting for household electricity, with bill estimates and early warnings.</p>
+    </div>
+  </aside>
+</main>
+{% endblock %}

@@ -1,0 +1,66 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import page_header, table_shell, search, modal, field %}
+{% block title %}Appliances{% endblock %}
+{% block page_id %}appliances{% endblock %}
+{% block vendor_scripts %}<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>{% endblock %}
+{% block content %}
+{% call page_header('Appliances', 'Estimate monthly kWh per appliance (watts × quantity × hours/day × days ÷ 1000) to find your high-consumption devices.') %}
+  <button type="button" class="btn btn-primary" data-new-appliance>{{ icon('plus', 'h-4 w-4') }}Add appliance</button>
+{% endcall %}
+
+<section class="card card-pad mb-4" data-animate="item" aria-labelledby="quick-title">
+  <div class="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+      <h2 id="quick-title" class="section-title">Quick add common appliances</h2>
+      <p class="text-caption text-muted">Typical ratings for Indian homes — pick one, then adjust watts and hours to match your appliance label.</p>
+    </div>
+  </div>
+  <div class="mt-4 flex flex-wrap gap-2" data-presets></div>
+</section>
+
+<div class="grid gap-4 lg:grid-cols-3">
+  <section class="card card-pad lg:order-2" data-animate="item" aria-labelledby="mix-title">
+    <h2 id="mix-title" class="section-title">Estimated mix</h2>
+    <p class="mt-1 text-caption text-muted">Total <span class="font-semibold text-ink tabular" data-total-kwh>—</span> kWh / month</p>
+    <div class="relative mx-auto mt-4 aspect-square max-w-[240px]"><canvas id="mix-chart" role="img" aria-label="Appliance consumption share"></canvas></div>
+    <p class="mt-4 text-caption text-muted" data-compare></p>
+  </section>
+  <div class="lg:col-span-2" data-animate="item">
+    {% call table_shell('appliance-table', ['Appliance', 'Category', 'Usage', 'kWh / month#r', 'Share#r', '#r'], 'No appliances yet', 'Add the devices in your home — AC, refrigerator, fans, geyser — to see what drives your consumption.', 'plug') %}
+      {{ search('Search appliances') }}
+      <label class="sr-only" for="filter-cat">Category</label>
+      <select id="filter-cat" class="select sm:w-44" data-filter="category">
+        <option value="">All categories</option>
+        {% for c in categories %}<option value="{{ c }}">{{ c|title }}</option>{% endfor %}
+      </select>
+    {% endcall %}
+  </div>
+</div>
+
+{% call modal('appliance-modal', 'Add appliance') %}
+<form id="appliance-form" class="space-y-4" novalidate>
+  <input type="hidden" name="id">
+  <div class="banner banner-danger" data-form-error hidden role="alert"><span data-form-error-text></span></div>
+  <div class="grid gap-4 sm:grid-cols-2">
+    <div class="sm:col-span-2">{{ field('name', 'Name', 'text', '', attrs='required minlength="2" maxlength="80"', placeholder='e.g. Bedroom AC') }}</div>
+    <div class="field" data-field="category">
+      <label class="label" for="f-category">Category</label>
+      <select class="select" id="f-category" name="category" required>
+        {% for c in categories %}<option value="{{ c }}">{{ c|title }}</option>{% endfor %}
+      </select>
+      <p class="field-error" hidden></p>
+    </div>
+    {{ field('watts', 'Power rating (W)', 'number', '', attrs='required min="1" max="10000" step="any" inputmode="decimal"', placeholder='e.g. 1500') }}
+    {{ field('quantity', 'Quantity', 'number', '1', attrs='required min="1" max="50" step="1"') }}
+    {{ field('hours_per_day', 'Hours per day', 'number', '', attrs='required min="0" max="24" step="0.25" inputmode="decimal"', placeholder='e.g. 6') }}
+    {{ field('days_per_month', 'Days per month', 'number', '30', attrs='required min="0" max="31" step="1"') }}
+  </div>
+  <p class="rounded-xl bg-surface-2 px-4 py-3 text-sm">Estimated: <strong class="tabular" data-estimate>0</strong> kWh / month</p>
+  <div class="flex justify-end gap-2">
+    <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+    <button type="submit" class="btn btn-primary">Save appliance</button>
+  </div>
+</form>
+{% endcall %}
+{% endblock %}

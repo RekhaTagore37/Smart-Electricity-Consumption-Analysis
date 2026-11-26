@@ -1,0 +1,72 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import page_header, table_shell %}
+{% block title %}Model training{% endblock %}
+{% block page_id %}admin-models{% endblock %}
+{% block content %}
+{% call page_header('Model training', 'Train the MCEEMDAN-SE-LSTM hybrid alongside a plain LSTM and naive baselines. All metrics are computed on held-out test months.', [('Admin', url_for('admin.overview')), ('Model training', None)]) %}{% endcall %}
+
+<div class="grid gap-4 xl:grid-cols-[1fr_1.6fr]">
+  <form id="train-form" class="card card-pad space-y-5 self-start" novalidate data-animate="item">
+    <h2 class="section-title">New training run</h2>
+    <fieldset>
+      <legend class="label">Training data</legend>
+      <div class="space-y-2">
+        {% for d in datasets %}
+        <label class="flex items-center gap-3 rounded-xl border border-line px-3 py-2.5 text-sm transition hover:border-ink/20">
+          <input type="checkbox" class="checkbox" name="dataset_ids" value="{{ d.id }}" checked>
+          <span class="min-w-0 flex-1"><span class="block truncate font-medium">{{ d.name }}</span><span class="block text-caption text-muted">{{ d.region_count }} regions · {{ d.row_count }} monthly rows</span></span>
+        </label>
+        {% else %}
+        <p class="rounded-xl bg-surface-2 px-4 py-3 text-sm text-muted">No datasets uploaded. <a class="font-semibold text-primary" href="{{ url_for('admin.datasets_page') }}">Upload one</a> or train on household readings only.</p>
+        {% endfor %}
+        <label class="flex items-center gap-3 rounded-xl border border-line px-3 py-2.5 text-sm">
+          <input type="checkbox" class="checkbox" name="include_households" checked>
+          <span><span class="block font-medium">Include household readings</span><span class="block text-caption text-muted">Readings appended by users</span></span>
+        </label>
+      </div>
+    </fieldset>
+
+    <details class="group rounded-xl border border-line">
+      <summary class="flex cursor-pointer items-center justify-between px-4 py-3 text-sm font-semibold">Hyperparameters <span class="text-muted transition group-open:rotate-180">{{ icon('chevron-down', 'h-4 w-4') }}</span></summary>
+      <div class="grid grid-cols-2 gap-3 border-t border-line p-4">
+        {% for key, label, step in [('window', 'Window (months)', 1), ('min_history', 'Min history for hybrid', 1), ('lookback', 'Decomposition lookback', 1),
+                                    ('n_imfs', 'IMFs kept (+ residue)', 1), ('trials', 'MCEEMDAN noise trials', 1), ('noise_strength', 'Noise strength ε', 0.01),
+                                    ('hidden_units', 'LSTM units', 1), ('epochs', 'Max epochs', 1), ('batch_size', 'Batch size', 1),
+                                    ('learning_rate', 'Learning rate', 0.0001), ('patience', 'Early-stop patience', 1), ('seed', 'Random seed', 1)] %}
+        <div class="field" data-field="{{ key }}">
+          <label class="label !text-caption" for="p-{{ key }}">{{ label }}</label>
+          <input class="input h-9" id="p-{{ key }}" name="{{ key }}" type="number" step="{{ step }}" min="{{ limits[key][0] }}" max="{{ limits[key][1] }}" value="{{ defaults[key] }}" required>
+          <p class="field-error" hidden></p>
+        </div>
+        {% endfor %}
+        <div class="field col-span-2" data-field="target_mode">
+          <label class="label !text-caption" for="p-target_mode">Prediction target</label>
+          <select class="select h-9" id="p-target_mode" name="target_mode">
+            <option value="difference" {{ 'selected' if defaults.target_mode == 'difference' }}>Change from last month (robust to long-term growth)</option>
+            <option value="level" {{ 'selected' if defaults.target_mode == 'level' }}>Absolute level (standardised)</option>
+          </select>
+        </div>
+        <p class="col-span-2 text-caption text-muted">Defaults follow the paper: 1 hidden layer, 100 units, Adam, MSE; 2 lowest-entropy IMFs + residue.</p>
+      </div>
+    </details>
+    <div class="banner banner-danger" data-form-error hidden role="alert"><span data-form-error-text></span></div>
+    <button type="submit" class="btn btn-primary w-full">{{ icon('cpu', 'h-4 w-4') }}Start training</button>
+  </form>
+
+  <div class="space-y-4">
+    <section class="card card-pad" data-live hidden aria-live="polite">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3"><span class="h-4 w-4 animate-spin rounded-full border-2 border-primary border-r-transparent"></span><p class="text-sm font-semibold" data-live-title>Training…</p></div>
+        <span class="font-mono text-sm tabular" data-live-pct>0%</span>
+      </div>
+      <div class="mt-3 h-2 overflow-hidden rounded-full bg-surface-2"><div class="h-full origin-left rounded-full bg-primary transition-transform duration-500" style="transform: scaleX(0)" data-live-bar></div></div>
+      <p class="mt-2 text-caption text-muted" data-live-stage></p>
+      <pre class="mt-3 max-h-40 overflow-y-auto rounded-xl bg-surface-2 p-3 font-mono text-[0.75rem] leading-5 text-muted" data-live-log data-lenis-prevent></pre>
+    </section>
+    <div data-animate="item">
+    {% call table_shell('runs-table', ['Run', 'Status', 'Hybrid MAE#r', 'LSTM MAE#r', 'Hybrid MAPE#r', 'Created', '#r'], 'No training runs', 'Start a run to train the forecasting model.', 'cpu') %}{% endcall %}
+    </div>
+  </div>
+</div>
+{% endblock %}

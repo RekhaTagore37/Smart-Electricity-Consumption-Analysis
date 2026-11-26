@@ -1,0 +1,18 @@
+{% extends "layouts/auth.html" %}
+{% from "components/ui.html" import field %}
+{% block title %}Sign in{% endblock %}
+{% block form %}
+<div data-animate="header">
+  <h1 class="page-title">Welcome back</h1>
+  <p class="mt-2 text-sm text-muted">Sign in to see your forecast and alerts.</p>
+</div>
+<form method="post" class="mt-8 space-y-4" data-enhance novalidate data-animate="item">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if errors.form %}<div class="banner banner-danger" role="alert">{{ errors.form }}</div>{% endif %}
+  {{ field('email', 'Email', 'email', form.email or '', errors.email, attrs='required autocomplete="email" autofocus maxlength="255"', placeholder='you@example.com') }}
+  {{ field('password', 'Password', 'password', '', errors.password, attrs='required autocomplete="current-password"') }}
+  <label class="flex items-center gap-2 text-sm text-muted"><input type="checkbox" name="remember" class="checkbox"> Keep me signed in</label>
+  <button type="submit" class="btn btn-primary btn-lg w-full">Sign in</button>
+</form>
+<p class="mt-6 text-center text-sm text-muted" data-animate="item">New here? <a href="{{ url_for('auth.register') }}" class="font-semibold text-primary hover:underline">Create an account</a></p>
+{% endblock %}

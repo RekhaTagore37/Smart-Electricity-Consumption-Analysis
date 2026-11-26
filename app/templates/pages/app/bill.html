@@ -1,0 +1,44 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import page_header, field, empty_state %}
+{% block title %}Bill estimator{% endblock %}
+{% block page_id %}bill{% endblock %}
+{% block content %}
+{% call page_header('Bill estimator', 'Price any number of units with a configured tariff. Uses the same slab engine as forecasts.') %}{% endcall %}
+{% if not plans %}
+  <div class="card">{{ empty_state('tag', 'No tariff configured', 'An administrator needs to add a tariff plan first.') }}</div>
+{% else %}
+<div class="grid gap-4 lg:grid-cols-5">
+  <form id="bill-form" class="card card-pad space-y-5 lg:col-span-2" novalidate data-animate="item">
+    <div class="field" data-field="plan_id">
+      <label class="label" for="f-plan">Tariff plan</label>
+      <select id="f-plan" name="plan_id" class="select" required>
+        {% for p in plans %}<option value="{{ p.id }}" {% if active_household and active_household.tariff_plan_id == p.id %}selected{% endif %}>{{ p.name }}{{ ' (default)' if p.is_default }}</option>{% endfor %}
+      </select>
+      <p class="field-error" hidden></p>
+    </div>
+    {{ field('units', 'Units (kWh)', 'number', (active_household.threshold_units|int) if active_household else 200, attrs='required min="0" max="100000" step="0.01" inputmode="decimal"') }}
+    <div>
+      <input type="range" min="0" max="600" step="1" class="w-full accent-[rgb(var(--primary))]" data-units-range aria-label="Units slider">
+      <div class="mt-1 flex justify-between text-caption text-muted tabular"><span>0</span><span>300</span><span>600</span></div>
+    </div>
+    <button type="submit" class="btn btn-primary w-full">{{ icon('receipt', 'h-4 w-4') }}Calculate</button>
+    <p class="text-caption text-muted">Bills update live as you move the slider.</p>
+  </form>
+
+  <section class="card lg:col-span-3" data-animate="item" aria-live="polite" aria-labelledby="bill-title">
+    <div class="flex items-start justify-between gap-4 border-b border-line px-5 py-4 sm:px-6">
+      <div><h2 id="bill-title" class="section-title">Estimated bill</h2><p class="text-caption text-muted" data-band>—</p></div>
+      <p class="font-display text-3xl font-semibold tracking-tight tabular" data-total>—</p>
+    </div>
+    <div class="table-wrap">
+      <table class="table !min-w-0">
+        <thead><tr><th>Slab</th><th class="text-right">Units</th><th class="text-right">Rate (₹)</th><th class="text-right">Amount</th></tr></thead>
+        <tbody data-lines><tr><td colspan="4" class="text-center text-muted">Enter units to calculate.</td></tr></tbody>
+      </table>
+    </div>
+    <p class="border-t border-line px-5 py-4 text-caption text-muted sm:px-6" data-plan-note></p>
+  </section>
+</div>
+{% endif %}
+{% endblock %}

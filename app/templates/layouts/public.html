@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "components/icons.html" import icon %}
+{% block layout %}
+<header class="fixed inset-x-0 top-0 z-40 transition-[background-color,box-shadow,backdrop-filter] duration-300" data-navbar>
+  <nav class="mx-auto flex h-16 max-w-content items-center justify-between px-4 sm:px-6" aria-label="Primary">
+    <a href="{{ url_for('main.index') }}" class="flex items-center gap-2.5 font-display text-[1.05rem] font-semibold tracking-tight" data-animate="nav">
+      <span class="grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-ink shadow-soft">{{ icon('zap', 'h-4 w-4') }}</span>
+      Smart Electricity
+    </a>
+    <div class="hidden items-center gap-1 md:flex" data-animate="nav">
+      {% set links = [('Overview', url_for('main.index')), ('Methodology', url_for('main.methodology'))] %}
+      {% for label, href in links %}
+        <a href="{{ href }}" class="nav-link" {% if request.path == href %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+      <a href="{{ url_for('main.index') }}#features" class="nav-link">Features</a>
+      <a href="{{ url_for('main.index') }}#how" class="nav-link">How it works</a>
+    </div>
+    <div class="flex items-center gap-2" data-animate="nav">
+      <button type="button" class="btn btn-ghost btn-icon-only" data-theme-toggle aria-label="Toggle dark mode">
+        <span class="dark:hidden">{{ icon('moon', 'h-4 w-4') }}</span><span class="hidden dark:inline">{{ icon('sun', 'h-4 w-4') }}</span>
+      </button>
+      {% if current_user.is_authenticated %}
+        <a href="{{ url_for('pages.dashboard') }}" class="btn btn-primary btn-sm hidden sm:inline-flex" data-magnetic>Open dashboard</a>
+      {% else %}
+        <a href="{{ url_for('auth.login') }}" class="btn btn-ghost btn-sm hidden sm:inline-flex">Sign in</a>
+        <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-sm hidden sm:inline-flex" data-magnetic>Get started</a>
+      {% endif %}
+      <button type="button" class="btn btn-ghost btn-icon-only md:hidden" data-mobile-toggle aria-expanded="false" aria-controls="mobile-menu" aria-label="Open menu">{{ icon('menu', 'h-5 w-5') }}</button>
+    </div>
+  </nav>
+  <div id="mobile-menu" class="hidden border-t border-line bg-surface/95 px-4 pb-6 pt-3 backdrop-blur md:hidden" data-mobile-menu>
+    <div class="flex flex-col gap-1">
+      <a href="{{ url_for('main.index') }}" class="menu-item" data-mobile-item>Overview</a>
+      <a href="{{ url_for('main.methodology') }}" class="menu-item" data-mobile-item>Methodology</a>
+      <a href="{{ url_for('main.index') }}#features" class="menu-item" data-mobile-item>Features</a>
+      <a href="{{ url_for('main.index') }}#how" class="menu-item" data-mobile-item>How it works</a>
+      <div class="mt-3 grid grid-cols-2 gap-2" data-mobile-item>
+        {% if current_user.is_authenticated %}
+          <a href="{{ url_for('pages.dashboard') }}" class="btn btn-primary col-span-2">Open dashboard</a>
+        {% else %}
+          <a href="{{ url_for('auth.login') }}" class="btn btn-secondary">Sign in</a>
+          <a href="{{ url_for('auth.register') }}" class="btn btn-primary">Get started</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</header>
+
+<main id="main">{% block content %}{% endblock %}</main>
+
+<footer class="border-t border-line">
+  <div class="mx-auto flex max-w-content flex-col gap-4 px-4 py-10 sm:px-6 md:flex-row md:items-center md:justify-between">
+    <p class="flex items-center gap-2 font-display font-semibold">{{ icon('zap', 'h-4 w-4 text-primary') }} Smart Electricity Usage Analysis</p>
+    <nav class="flex gap-1 text-sm" aria-label="Footer">
+      <a href="{{ url_for('main.methodology') }}" class="nav-link">Methodology</a>
+      <a href="{{ url_for('main.start') }}" class="nav-link">{{ 'Dashboard' if current_user.is_authenticated else 'Get started' }}</a>
+    </nav>
+  </div>
+</footer>
+{% endblock %}

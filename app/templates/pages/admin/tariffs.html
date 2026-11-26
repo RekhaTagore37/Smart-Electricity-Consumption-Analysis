@@ -1,0 +1,40 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import page_header, modal, field %}
+{% block title %}Tariffs{% endblock %}
+{% block page_id %}admin-tariffs{% endblock %}
+{% block content %}
+{% call page_header('Tariff plans', 'Telescopic slab tariffs used for bill estimation. The band is chosen by the month\'s total units; the band\'s slabs are then applied cumulatively.', [('Admin', url_for('admin.overview')), ('Tariffs', None)]) %}
+  <button type="button" class="btn btn-primary" data-new-plan>{{ icon('plus', 'h-4 w-4') }}New plan</button>
+{% endcall %}
+<div class="banner banner-warning mb-4" data-animate="item">{{ icon('info', 'h-5 w-5 shrink-0 text-warning') }}
+  <p class="text-sm">The seeded Telangana plan contains energy rates from the TSERC FY2022-23 tariff order. Verify them against the current order and enter customer charges and electricity duty before relying on estimates.</p>
+</div>
+<div class="space-y-4" data-plan-list><div class="card card-pad"><div class="skeleton h-5 w-1/3"></div><div class="skeleton mt-4 h-24 w-full"></div></div></div>
+
+{% call modal('plan-modal', 'Tariff plan', size='sm:max-w-3xl') %}
+<form id="plan-form" class="space-y-4" novalidate>
+  <input type="hidden" name="id">
+  <div class="banner banner-danger" data-form-error hidden role="alert"><span data-form-error-text></span></div>
+  <div class="grid gap-4 sm:grid-cols-2">
+    {{ field('name', 'Plan name', 'text', '', attrs='required minlength="2" maxlength="120"') }}
+    {{ field('state', 'State', 'text', '', attrs='required minlength="2" maxlength="80"') }}
+    {{ field('duty_per_unit', 'Electricity duty (₹/unit)', 'number', '0', attrs='required min="0" step="0.0001"') }}
+    <label class="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="is_default" class="checkbox"> Default plan</label>
+  </div>
+  <div class="field" data-field="description">
+    <label class="label" for="f-description">Notes / source</label>
+    <textarea id="f-description" name="description" class="textarea" maxlength="1000"></textarea>
+  </div>
+  <div class="flex items-center justify-between pt-2">
+    <p class="text-sm font-semibold">Bands</p>
+    <button type="button" class="btn btn-secondary btn-sm" data-add-band>{{ icon('plus', 'h-3.5 w-3.5') }}Add band</button>
+  </div>
+  <div class="space-y-3" data-bands></div>
+  <div class="flex justify-end gap-2 pt-2">
+    <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+    <button type="submit" class="btn btn-primary">Save plan</button>
+  </div>
+</form>
+{% endcall %}
+{% endblock %}

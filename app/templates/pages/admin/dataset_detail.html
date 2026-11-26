@@ -1,0 +1,36 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import page_header, table_shell, search %}
+{% block title %}{{ dataset.name }}{% endblock %}
+{% block page_id %}admin-dataset-detail{% endblock %}
+{% block page_data %}<script>window.DATASET_ID = {{ dataset.id|tojson }};</script>{% endblock %}
+{% block content %}
+{% set s = dataset.summary %}
+{% call page_header(dataset.name, dataset.original_filename ~ ' · uploaded ' ~ dataset.created_at.strftime('%d %b %Y'), [('Admin', url_for('admin.overview')), ('Datasets', url_for('admin.datasets_page')), (dataset.name, None)]) %}
+  <a href="{{ url_for('pages.analytics') }}" class="btn btn-secondary">{{ icon('chart', 'h-4 w-4') }}Analytics</a>
+  <a href="{{ url_for('admin_api.export_dataset', dataset_id=dataset.id) }}" class="btn btn-primary" download>{{ icon('download', 'h-4 w-4') }}Clean CSV</a>
+{% endcall %}
+
+<section class="card mb-4" data-animate="item" aria-labelledby="prep-title">
+  <div class="border-b border-line px-5 py-4 sm:px-6">
+    <h2 id="prep-title" class="section-title">Preprocessing report</h2>
+    <p class="text-caption text-muted">Frequency detected: {{ s.frequency }} · mapping: {% for k, v in dataset.column_mapping.items() if v %}{{ k }} → “{{ v }}”{{ ', ' if not loop.last }}{% endfor %}</p>
+  </div>
+  <dl class="grid grid-cols-2 divide-line sm:grid-cols-4 lg:grid-cols-6 [&>div]:border-b [&>div]:border-r [&>div]:border-line [&>div]:px-5 [&>div]:py-4">
+    {% for key, label in [('rows_raw', 'Rows in file'), ('exact_duplicates_removed', 'Duplicates removed'), ('invalid_dates_removed', 'Invalid dates removed'),
+                          ('missing_region_removed', 'Missing region removed'), ('negative_units_removed', 'Negative units removed'), ('missing_units', 'Missing units'),
+                          ('conflicting_rows_averaged', 'Conflicting rows averaged'), ('months_imputed', 'Months imputed'), ('outliers_flagged', 'Outliers flagged (IQR)'),
+                          ('rows_clean', 'Clean monthly rows'), ('regions', 'Regions'), ('total_units', 'Total units')] %}
+    <div><dt class="text-caption text-muted">{{ label }}</dt><dd class="mt-1 text-lg font-semibold tabular">{{ '{:,}'.format(s.get(key, 0)) }}</dd></div>
+    {% endfor %}
+  </dl>
+  <p class="px-5 py-3 text-caption text-muted sm:px-6">Gaps within each region are filled by linear interpolation and flagged as imputed; outliers are flagged, not removed.</p>
+</section>
+
+<div data-animate="item">
+{% call table_shell('records-table', ['Region', 'Month', 'Units#r', 'Imputed'], 'No records', 'No records match these filters.', 'database') %}
+  {{ search('Search region') }}
+  <label class="flex items-center gap-2 text-sm text-muted"><input type="checkbox" class="checkbox" data-imputed> Only imputed</label>
+{% endcall %}
+</div>
+{% endblock %}

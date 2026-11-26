@@ -1,0 +1,19 @@
+{% extends "layouts/auth.html" %}
+{% from "components/ui.html" import field %}
+{% block title %}Create account{% endblock %}
+{% block form %}
+<div data-animate="header">
+  <h1 class="page-title">Create your account</h1>
+  <p class="mt-2 text-sm text-muted">We'll set up a household called “My Home” — you can rename it later.</p>
+</div>
+<form method="post" class="mt-8 space-y-4" data-enhance novalidate data-animate="item">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if errors.form %}<div class="banner banner-danger" role="alert">{{ errors.form }}</div>{% endif %}
+  {{ field('name', 'Full name', 'text', form.name or '', errors.name, attrs='required minlength="2" maxlength="120" autocomplete="name" autofocus') }}
+  {{ field('email', 'Email', 'email', form.email or '', errors.email, attrs='required maxlength="255" autocomplete="email"', placeholder='you@example.com') }}
+  {{ field('password', 'Password', 'password', '', errors.password, 'At least 8 characters with letters and numbers.', attrs='required minlength="8" maxlength="128" autocomplete="new-password" data-password-strength') }}
+  {{ field('confirm_password', 'Confirm password', 'password', '', errors.confirm_password, attrs='required data-match="password" autocomplete="new-password"') }}
+  <button type="submit" class="btn btn-primary btn-lg w-full">Create account</button>
+</form>
+<p class="mt-6 text-center text-sm text-muted" data-animate="item">Already registered? <a href="{{ url_for('auth.login') }}" class="font-semibold text-primary hover:underline">Sign in</a></p>
+{% endblock %}

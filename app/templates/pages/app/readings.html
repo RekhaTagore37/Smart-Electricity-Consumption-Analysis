@@ -1,0 +1,59 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import page_header, table_shell, search, modal, field %}
+{% block title %}Readings{% endblock %}
+{% block page_id %}readings{% endblock %}
+{% block content %}
+{% call page_header('Meter readings', 'Monthly units consumed by ' ~ (active_household.name if active_household else 'your household') ~ '. New readings are used automatically in future forecasts and model retraining.') %}
+  <a href="{{ url_for('pages.readings_csv') }}" class="btn btn-ghost">{{ icon('download', 'h-4 w-4') }}<span class="hidden sm:inline">Export CSV</span></a>
+  <button type="button" class="btn btn-secondary" data-modal-open="import-modal">{{ icon('upload', 'h-4 w-4') }}Import</button>
+  <button type="button" class="btn btn-primary" data-new-reading>{{ icon('plus', 'h-4 w-4') }}Add reading</button>
+{% endcall %}
+
+<div data-animate="item">
+{% call table_shell('readings-table', ['Month', 'Units#r', 'Source', 'Note', '#r'], 'No readings yet', 'Add your monthly consumption or import a CSV to get started.') %}
+  {{ search('Search month (2024-05) or note') }}
+  <div class="flex gap-2">
+    <label class="sr-only" for="filter-year">Year</label>
+    <select id="filter-year" class="select w-32" data-filter="year"><option value="">All years</option></select>
+    <label class="sr-only" for="filter-source">Source</label>
+    <select id="filter-source" class="select w-36" data-filter="source">
+      <option value="">All sources</option><option value="manual">Manual</option><option value="import">Imported</option>
+    </select>
+    <label class="sr-only" for="filter-sort">Sort</label>
+    <select id="filter-sort" class="select w-36" data-filter="sort"><option value="desc">Newest first</option><option value="asc">Oldest first</option></select>
+  </div>
+{% endcall %}
+</div>
+
+{% call modal('reading-modal', 'Add reading', 'Units are kWh consumed in the month (from your bill or meter).') %}
+<form id="reading-form" class="space-y-4" novalidate>
+  <input type="hidden" name="id">
+  <div class="banner banner-danger" data-form-error hidden role="alert"><span data-form-error-text></span></div>
+  {{ field('period', 'Month', 'month', '', hint='Format YYYY-MM', attrs='required max="' ~ today ~ '" min="1990-01" pattern="\\d{4}-(0[1-9]|1[0-2])" data-pattern-message="Use the format YYYY-MM, e.g. 2025-04."', placeholder='YYYY-MM') }}
+  {{ field('units', 'Units (kWh)', 'number', '', attrs='required min="0" max="100000" step="0.01" inputmode="decimal"', placeholder='e.g. 186') }}
+  {{ field('note', 'Note (optional)', 'text', '', attrs='maxlength="255"', placeholder='e.g. Guests visiting, new AC') }}
+  <div class="flex justify-end gap-2 pt-2">
+    <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+    <button type="submit" class="btn btn-primary">Save reading</button>
+  </div>
+</form>
+{% endcall %}
+
+{% call modal('import-modal', 'Import readings', 'CSV or Excel with a Month/Date column (or Year + Month) and a Units column. Existing months are updated.') %}
+<form id="import-form" class="space-y-4" novalidate>
+  <label class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line bg-surface-2/50 px-6 py-10 text-center transition hover:border-primary/50 hover:bg-primary-soft/30" data-dropzone>
+    <span class="grid h-10 w-10 place-items-center rounded-xl bg-surface text-primary shadow-soft">{{ icon('upload', 'h-5 w-5') }}</span>
+    <span class="text-sm font-semibold" data-file-name>Choose a file or drag it here</span>
+    <span class="text-caption text-muted">.csv or .xlsx · max {{ config.MAX_CONTENT_LENGTH // (1024*1024) }} MB</span>
+    <input type="file" name="file" accept=".csv,.xlsx" class="sr-only" required>
+  </label>
+  <div class="banner banner-danger" data-form-error hidden role="alert"><span data-form-error-text></span></div>
+  <div class="banner banner-success" data-import-result hidden></div>
+  <div class="flex justify-end gap-2">
+    <button type="button" class="btn btn-secondary" data-modal-close>Close</button>
+    <button type="submit" class="btn btn-primary">Import</button>
+  </div>
+</form>
+{% endcall %}
+{% endblock %}

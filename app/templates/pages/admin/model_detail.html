@@ -1,0 +1,79 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import page_header %}
+{% block title %}Run #{{ run.id }}{% endblock %}
+{% block page_id %}admin-model-detail{% endblock %}
+{% block vendor_scripts %}<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>{% endblock %}
+{% block page_data %}<script type="application/json" id="run-data">{{ run.to_dict(full=True)|tojson }}</script>{% endblock %}
+{% block content %}
+{% call page_header('Training run #' ~ run.id, 'Status: ' ~ run.status ~ (' · production model' if run.is_active else '') ~ (' · finished ' ~ run.finished_at.strftime('%d %b %Y %H:%M') if run.finished_at else ''), [('Admin', url_for('admin.overview')), ('Model training', url_for('admin.models_page')), ('Run #' ~ run.id, None)]) %}
+  {% if run.status == 'completed' and not run.is_active %}<button type="button" class="btn btn-primary" data-activate="{{ run.id }}">{{ icon('check', 'h-4 w-4') }}Activate</button>{% endif %}
+{% endcall %}
+
+{% if run.status != 'completed' %}
+  <div class="banner {{ 'banner-danger' if run.status == 'failed' else 'banner-info' }} mb-4" role="status">
+    {{ icon('alert' if run.status == 'failed' else 'info', 'h-5 w-5 shrink-0') }}
+    <div><p class="font-semibold">{{ 'Run failed' if run.status == 'failed' else 'Run in progress' }}</p><p class="text-sm text-muted">{{ run.error or run.stage }}</p></div>
+  </div>
+{% endif %}
+
+{% if run.metrics %}
+<section class="card mb-4 overflow-hidden" data-animate="item" aria-labelledby="m-title">
+  <div class="border-b border-line px-5 py-4 sm:px-6">
+    <h2 id="m-title" class="section-title">Test-set performance</h2>
+    <p class="text-caption text-muted">{{ run.data_summary.get('samples', {}).get('test', 0) }} held-out forecasts across {{ run.data_summary.get('series_used', 0) }} series · lower MAE/RMSE/MAPE is better · R and R² closer to 1 is better</p>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Model</th><th class="text-right">MAE</th><th class="text-right">RMSE</th><th class="text-right">MAPE</th><th class="text-right">R</th><th class="text-right">R²</th></tr></thead>
+      <tbody data-metrics-body></tbody>
+    </table>
+  </div>
+  {% if run.data_summary.get('seasonal_naive_fallbacks') %}<p class="border-t border-line px-5 py-3 text-caption text-muted sm:px-6">Seasonal naive fell back to last month for {{ run.data_summary.seasonal_naive_fallbacks }} test point(s) with under 12 months of history.</p>{% endif %}
+</section>
+
+<div class="grid gap-4 lg:grid-cols-3">
+  <section class="card lg:col-span-2" data-animate="item">
+    <div class="flex flex-col gap-2 border-b border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div><h2 class="section-title">Actual vs forecast (test months)</h2><p class="text-caption text-muted">Per series</p></div>
+      <label class="sr-only" for="series-select">Series</label><select id="series-select" class="select sm:w-60" data-series-select></select>
+    </div>
+    <div class="px-3 py-4 sm:px-5"><div class="relative h-[280px]"><canvas id="c-test" role="img" aria-label="Actual versus forecast units on test months"></canvas></div></div>
+  </section>
+  <section class="card" data-animate="item">
+    <div class="border-b border-line px-5 py-4 sm:px-6"><h2 class="section-title">Predicted vs actual</h2><p class="text-caption text-muted">Hybrid model, all test points</p></div>
+    <div class="px-3 py-4 sm:px-5"><div class="relative h-[280px]"><canvas id="c-scatter" role="img" aria-label="Scatter of predicted against actual units"></canvas></div></div>
+  </section>
+</div>
+
+<div class="mt-4 grid gap-4 lg:grid-cols-2">
+  <section class="card" data-animate="reveal">
+    <div class="border-b border-line px-5 py-4 sm:px-6"><h2 class="section-title">Loss curves (MSE)</h2><p class="text-caption text-muted">Training and validation, scaled units · early stopping restores the best epoch</p></div>
+    <div class="px-3 py-4 sm:px-5"><div class="relative h-[260px]"><canvas id="c-loss" role="img" aria-label="Training and validation loss"></canvas></div></div>
+  </section>
+  <section class="card" data-animate="reveal">
+    <div class="flex flex-col gap-2 border-b border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div><h2 class="section-title">MCEEMDAN decomposition</h2><p class="text-caption text-muted">Components and Shannon entropy (cf. paper Fig. 5, Table 2)</p></div>
+      <label class="sr-only" for="decomp-select">Series</label><select id="decomp-select" class="select sm:w-60" data-decomp-select></select>
+    </div>
+    <div class="px-3 pt-4 sm:px-5"><div class="relative h-[200px]"><canvas id="c-decomp" role="img" aria-label="Decomposed components"></canvas></div></div>
+    <div class="table-wrap"><table class="table !min-w-0 text-[0.8125rem]"><thead><tr><th>Component</th><th class="text-right">Entropy</th><th class="text-right">Selected</th></tr></thead><tbody data-entropy-body></tbody></table></div>
+  </section>
+</div>
+{% endif %}
+
+<div class="mt-4 grid gap-4 lg:grid-cols-2">
+  <section class="card card-pad" data-animate="reveal">
+    <h2 class="section-title">Parameters</h2>
+    <dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
+      {% for k, v in run.params.items() %}<div><dt class="text-caption text-muted">{{ k }}</dt><dd class="font-mono tabular">{{ v }}</dd></div>{% endfor %}
+    </dl>
+    <p class="mt-4 text-caption text-muted">Datasets: {{ run.dataset_ids|join(', ') or 'none' }} · household readings {{ 'included' if run.include_households else 'excluded' }}
+      {% if run.data_summary.get('series_skipped') %}· {{ run.data_summary.series_skipped|length }} series skipped (too short){% endif %}</p>
+  </section>
+  <section class="card card-pad" data-animate="reveal">
+    <h2 class="section-title">Log</h2>
+    <pre class="mt-3 max-h-64 overflow-auto rounded-xl bg-surface-2 p-3 font-mono text-[0.75rem] leading-5 text-muted" data-lenis-prevent>{{ run.log }}</pre>
+  </section>
+</div>
+{% endblock %}

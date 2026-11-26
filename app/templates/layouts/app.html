@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% from "components/icons.html" import icon %}
+{% block body_class %}lg:overflow-x-hidden{% endblock %}
+{% block layout %}
+{% set ep = request.endpoint or '' %}
+{% macro side_link(endpoint, label, icon_name, badge=None) -%}
+  <a href="{{ url_for(endpoint) }}" class="sidebar-link" {% if ep == endpoint %}aria-current="page"{% endif %}>
+    {{ icon(icon_name) }}<span class="flex-1">{{ label }}</span>
+    {% if badge %}<span class="badge badge-danger px-2 py-0 tabular" data-unread-badge>{{ badge }}</span>{% endif %}
+  </a>
+{%- endmacro %}
+
+<div class="min-h-screen lg:grid lg:grid-cols-[264px_1fr]">
+  {# ---------------------------------------------------------------- sidebar #}
+  <div class="fixed inset-0 z-40 hidden bg-ink/40 lg:hidden" data-sidebar-backdrop></div>
+  <aside class="fixed inset-y-0 left-0 z-50 flex w-[272px] -translate-x-full flex-col border-r border-line bg-bg px-4 pb-4 pt-5 lg:sticky lg:top-0 lg:h-screen lg:w-auto lg:translate-x-0"
+         data-sidebar aria-label="Sidebar">
+    <div class="mb-5 flex items-center justify-between px-2">
+      <a href="{{ url_for('main.index') }}" class="flex items-center gap-2.5 font-display text-[1.05rem] font-semibold tracking-tight">
+        <span class="grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-ink shadow-soft">{{ icon('zap', 'h-4 w-4') }}</span>
+        Smart Electricity
+      </a>
+      <button type="button" class="btn btn-ghost btn-icon-only lg:hidden" data-sidebar-close aria-label="Close menu">{{ icon('x', 'h-4 w-4') }}</button>
+    </div>
+
+    {% if households %}
+    <div class="relative mb-5" data-dropdown>
+      <button type="button" class="flex w-full items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2.5 text-left shadow-soft transition hover:border-ink/20"
+              data-dropdown-trigger aria-haspopup="menu" aria-expanded="false">
+        <span class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent">{{ icon('home', 'h-4 w-4') }}</span>
+        <span class="min-w-0 flex-1">
+          <span class="block text-caption text-muted">Household</span>
+          <span class="block truncate text-sm font-semibold">{{ active_household.name if active_household else '—' }}</span>
+        </span>
+        {{ icon('chevron-down', 'h-4 w-4 text-muted') }}
+      </button>
+      <div class="menu left-0 right-0 hidden" role="menu" data-dropdown-menu>
+        {% for h in households %}
+          <button type="button" class="menu-item" role="menuitem" data-select-household="{{ h.id }}">
+            <span class="flex-1 truncate">{{ h.name }}</span>
+            {% if active_household and h.id == active_household.id %}{{ icon('check', 'h-4 w-4 text-primary') }}{% endif %}
+          </button>
+        {% endfor %}
+        <div class="my-1 divider"></div>
+        <a href="{{ url_for('pages.settings') }}#households" class="menu-item text-muted" role="menuitem">{{ icon('plus', 'h-4 w-4') }}Manage households</a>
+      </div>
+    </div>
+    {% endif %}
+
+    <nav class="flex-1 space-y-6 overflow-y-auto px-1" aria-label="App">
+      <div class="space-y-0.5">
+        <p class="eyebrow mb-2 px-3">Monitor</p>
+        {{ side_link('pages.dashboard', 'Dashboard', 'dashboard') }}
+        {{ side_link('pages.readings', 'Readings', 'table') }}
+        {{ side_link('pages.appliances', 'Appliances', 'plug') }}
+        {{ side_link('pages.alerts', 'Alerts', 'bell', unread_alerts if unread_alerts else None) }}
+      </div>
+      <div class="space-y-0.5">
+        <p class="eyebrow mb-2 px-3">Predict</p>
+        {{ side_link('pages.forecast', 'Forecast', 'trend') }}
+        {{ side_link('pages.history', 'Prediction history', 'history') }}
+        {{ side_link('pages.bill', 'Bill estimator', 'receipt') }}
+      </div>
+      <div class="space-y-0.5">
+        <p class="eyebrow mb-2 px-3">Insights</p>
+        {{ side_link('pages.analytics', 'Analytics', 'chart') }}
+        {{ side_link('pages.reports_page', 'Reports', 'file') }}
+      </div>
+      {% if current_user.is_admin %}
+      <div class="space-y-0.5">
+        <p class="eyebrow mb-2 px-3">Administration</p>
+        {{ side_link('admin.overview', 'Overview', 'shield') }}
+        {{ side_link('admin.datasets_page', 'Datasets', 'database') }}
+        {{ side_link('admin.models_page', 'Model training', 'cpu') }}
+        {{ side_link('admin.tariffs_page', 'Tariffs', 'tag') }}
+        {{ side_link('admin.users_page', 'Users', 'users') }}
+      </div>
+      {% endif %}
+    </nav>
+
+    <div class="mt-4 border-t border-line pt-4">
+      <div class="relative" data-dropdown>
+        <button type="button" class="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition hover:bg-surface-2" data-dropdown-trigger aria-haspopup="menu" aria-expanded="false">
+          <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-semibold text-primary">{{ current_user.initials }}</span>
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-sm font-semibold">{{ current_user.name }}</span>
+            <span class="block truncate text-caption text-muted">{{ current_user.email }}</span>
+          </span>
+          {{ icon('chevron-down', 'h-4 w-4 text-muted') }}
+        </button>
+        <div class="menu bottom-full left-0 right-0 mb-2 hidden origin-bottom" role="menu" data-dropdown-menu>
+          <a href="{{ url_for('pages.settings') }}" class="menu-item" role="menuitem">{{ icon('settings', 'h-4 w-4') }}Settings</a>
+          <button type="button" class="menu-item" role="menuitem" data-theme-toggle>
+            <span class="dark:hidden">{{ icon('moon', 'h-4 w-4') }}</span><span class="hidden dark:inline">{{ icon('sun', 'h-4 w-4') }}</span>Toggle theme
+          </button>
+          <form method="post" action="{{ url_for('auth.logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="menu-item text-danger" role="menuitem">{{ icon('logout', 'h-4 w-4') }}Sign out</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  {# ---------------------------------------------------------------- main column #}
+  <div class="min-w-0">
+    <div class="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-bg/85 px-4 backdrop-blur lg:hidden" data-topbar>
+      <button type="button" class="btn btn-ghost btn-icon-only -ml-2" data-sidebar-open aria-label="Open menu" aria-expanded="false">{{ icon('menu', 'h-5 w-5') }}</button>
+      <span class="flex items-center gap-2 font-display font-semibold">{{ icon('zap', 'h-4 w-4 text-primary') }}Smart Electricity</span>
+      <a href="{{ url_for('pages.alerts') }}" class="btn btn-ghost btn-icon-only relative -mr-2" aria-label="Alerts">
+        {{ icon('bell', 'h-5 w-5') }}
+        {% if unread_alerts %}<span class="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-danger"></span>{% endif %}
+      </a>
+    </div>
+    <main id="main" class="mx-auto w-full max-w-content px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,436 @@
+===============================================================================
+                    SMART ELECTRICITY USAGE ANALYSIS
+             Project Guide - How to Run, How to Use, How it Works
+===============================================================================
+
+CONTENTS
+  1. What this project does
+  2. How to run the project
+  3. How to use the project (user guide)
+  4. Admin guide
+  5. How the project works (step by step)
+  6. Models used in this project
+  7. Dataset used
+  8. Model results
+  9. Technologies used
+ 10. Important files and folders
+ 11. Common problems and fixes
+
+
+-------------------------------------------------------------------------------
+1. WHAT THIS PROJECT DOES
+-------------------------------------------------------------------------------
+
+Households usually find out how much electricity they used only when the bill
+arrives. This project lets a household:
+
+  - Record monthly electricity readings (units / kWh)
+  - Predict next month's consumption using machine learning
+  - Estimate the electricity bill before it arrives (Telangana slab tariff)
+  - Get an early warning when usage approaches or crosses 200 units
+  - See how many units are left before reaching the limit
+  - Find out which appliances use the most electricity
+  - Compare predicted usage with actual usage over time
+  - View charts of monthly, seasonal, yearly and state-wise consumption
+  - Download reports (PDF and CSV)
+
+The forecasting method is based on the base paper:
+  F. Dewangan, M. Biswal, N. Kishor, "A Methodology for Electricity Demand
+  Forecasting Using a Hybrid Approach", IEEE Access, vol. 13, 2025.
+
+
+-------------------------------------------------------------------------------
+2. HOW TO RUN THE PROJECT
+-------------------------------------------------------------------------------
+
+Requirements:
+  - Windows / Linux / macOS
+  - Python 3.10, 3.11 or 3.12 (64-bit)
+  - Internet only for the first-time package install
+
+A) FIRST-TIME SETUP (already done on this computer - skip to step B)
+
+  Open PowerShell in the SmartElectricity folder and run:
+
+    python -m venv .venv
+    .venv\Scripts\activate
+    pip install -r requirements.txt
+    copy .env.example .env
+
+  Open .env and set SECRET_KEY to a long random value. To generate one:
+    python -c "import secrets; print(secrets.token_hex(32))"
+
+B) CREATE AN ADMIN ACCOUNT (only once)
+
+    .venv\Scripts\flask --app run.py create-admin
+
+  It asks for your name, email and password.
+  Password rule: at least 8 characters, with both letters and numbers.
+
+C) START THE APPLICATION
+
+    .venv\Scripts\python run.py
+
+  Then open this address in a browser:
+
+    http://127.0.0.1:5000
+
+  To stop the server, press Ctrl + C in that window.
+
+D) RUN THE AUTOMATED TESTS (optional)
+
+    .venv\Scripts\python -m pytest -q
+
+  Expected result: 63 passed.
+
+
+-------------------------------------------------------------------------------
+3. HOW TO USE THE PROJECT (USER GUIDE)
+-------------------------------------------------------------------------------
+
+STEP 1 - Create an account
+  Open http://127.0.0.1:5000, click "Get started" and register.
+  A household called "My Home" is created automatically.
+
+STEP 2 - Set up your household (Settings page)
+  Change the household name, state, monthly limit (default 200 units) and
+  tariff plan. You can add more than one household (e.g. home and shop) and
+  switch between them from the sidebar.
+
+STEP 3 - Add monthly readings (Readings page)
+  Click "Add reading", choose the month (YYYY-MM) and enter the units shown on
+  your bill or meter. Or click "Import" to upload a CSV/Excel file that has a
+  Month column and a Units column.
+    - At least 6 months of readings  -> forecasting is enabled (LSTM model)
+    - 12 months or more              -> the full hybrid model is used
+
+STEP 4 - Add your appliances (Appliances page)
+  Use "Quick add common appliances" (fan, AC, refrigerator, geyser, TV, etc.)
+  or "Add appliance". Adjust watts, quantity and hours per day to match your
+  home. The page shows each appliance's estimated kWh per month and its share
+  of the total.
+  Formula: kWh/month = watts x quantity x hours/day x days/month / 1000
+
+STEP 5 - Generate a forecast (Forecast page)
+  Click "Generate forecast". You will see:
+    - Predicted units for next month
+    - Estimated bill with a slab-by-slab breakdown
+    - Status: SAFE / APPROACHING / EXCEEDED
+    - Units remaining before the limit
+    - Personal insights (change vs last month, same month last year, top
+      appliance, how many hours to cut to stay under the limit)
+    - Which decomposed components (IMFs) the hybrid model selected
+
+STEP 6 - Check alerts (Alerts page)
+  Alerts are raised automatically:
+    Forecast        - predicted usage >= 180 units or >= 200 units
+    Recorded usage  - a month you entered >= 180 units or >= 200 units
+    Usage spike     - latest month is 25%+ above the previous 3-month average
+    Appliance load  - your appliances alone would reach 180+ or 200+ units
+  (180 = 90% of the 200-unit limit; both values follow your household limit.)
+  Alerts update themselves when you edit data and disappear when the problem
+  is gone. Use the tabs and filters to view unread / read / by type.
+
+STEP 7 - Other pages
+  Dashboard           - summary: forecast, last month, 12-month average,
+                        forecast accuracy, consumption chart, alerts,
+                        top appliances
+  Prediction history  - every forecast with predicted vs actual units
+  Bill estimator      - type any number of units to see the bill
+  Analytics           - charts of the uploaded dataset (monthly trend,
+                        month-of-year, seasons, yearly totals, state ranking)
+  Reports             - download the household PDF report, readings CSV and
+                        predictions CSV
+
+  Theme: use the moon/sun button for dark or light mode.
+
+
+-------------------------------------------------------------------------------
+4. ADMIN GUIDE
+-------------------------------------------------------------------------------
+
+Admins see an extra "Administration" section in the sidebar.
+
+Datasets
+  1. Click "Upload dataset" and choose a CSV or Excel file.
+  2. The system detects the columns (Year, Month, State, Units - or a Date
+     column) and shows a preview. Correct the mapping if needed.
+  3. Click "Clean & import". A preprocessing report shows duplicates removed,
+     invalid dates, negative values, interpolated months and outliers.
+  4. "Clean CSV" downloads the cleaned data (it can be used in Power BI).
+
+Model training
+  1. Select the datasets (and optionally household readings).
+  2. Optionally change the hyperparameters (defaults follow the base paper).
+  3. Click "Start training". Progress and logs appear live.
+  4. Open a finished run to see the error table, actual vs forecast charts,
+     loss curves and the MCEEMDAN decomposition with entropy values.
+  5. Click "Activate" to make a run the production model used for forecasts.
+
+Tariffs
+  Edit the slab rates, customer charges and electricity duty. The bill for a
+  month is calculated with the band that matches the month's total units.
+  NOTE: The Telangana rates were seeded from the FY2022-23 tariff order.
+  Customer charges and duty are set to 0. Check them against the current
+  tariff order before relying on the bill estimates.
+
+Users
+  Search users, make a user an admin, deactivate or delete accounts.
+
+Command-line alternatives (run in the SmartElectricity folder):
+    .venv\Scripts\flask --app run.py import-dataset <file.csv> --name "<name>"
+    .venv\Scripts\flask --app run.py train --dataset-id 1 --no-households
+
+
+-------------------------------------------------------------------------------
+5. HOW THE PROJECT WORKS (STEP BY STEP)
+-------------------------------------------------------------------------------
+
+  User / Browser
+       |
+  Web pages (HTML + Tailwind CSS + JavaScript)
+       |
+  Flask server (routes and APIs)
+       |
+  Services (business logic)
+       |
+  SQLite database  +  trained model files
+
+1) DATA COLLECTION
+   Historical consumption is uploaded by the admin (state-wise data) and
+   entered by users (household readings).
+
+2) DATA PREPROCESSING
+   - Remove exact duplicate rows
+   - Remove rows with invalid dates or negative units
+   - Convert daily data into monthly totals
+   - Fill missing months by linear interpolation (marked "imputed")
+   - Flag outliers using the IQR rule
+
+3) DECOMPOSITION (MCEEMDAN)
+   The monthly consumption curve is split into simpler components called
+   IMFs (Intrinsic Mode Functions) plus a residue (the long-term trend).
+   Each IMF captures one type of fluctuation (fast changes, seasonal pattern,
+   slow changes).
+
+4) FEATURE SELECTION (SHANNON ENTROPY)
+   The entropy of each component is calculated. Low entropy means the
+   component is regular and predictable. The 2 lowest-entropy IMFs plus the
+   residue are kept (3 components, as in the base paper). The rest are
+   dropped as noise.
+
+5) FORECASTING (LSTM)
+   The LSTM neural network receives the last 6 months of:
+     - consumption
+     - the 3 selected components
+     - month of the year (as sine/cosine values)
+   and predicts the change in consumption for the next month.
+   Predicted units = last month's units + predicted change.
+
+6) BILL ESTIMATION
+   The predicted units are priced with the tariff slabs. Example (Telangana
+   domestic, above 200 units): first 200 units at Rs 5.10, next 100 units at
+   Rs 7.70, and so on.
+
+7) ALERTS AND INSIGHTS
+   The prediction is compared with the household limit:
+     below 180 units      -> SAFE
+     180 to 199 units     -> APPROACHING  (alert)
+     200 units or more    -> EXCEEDED     (alert)
+   Insights are calculated from the user's own readings and appliances.
+
+8) STORAGE AND HISTORY
+   Every prediction is saved. When the actual reading for that month is
+   entered, the error (predicted - actual) is shown in History and on the
+   Dashboard.
+
+
+-------------------------------------------------------------------------------
+6. MODELS USED IN THIS PROJECT
+-------------------------------------------------------------------------------
+
+The project trains and compares FOUR models. The first one is the proposed
+model; the others are used to prove whether it actually helps.
+
+(1) MCEEMDAN-SE-LSTM  (PROPOSED HYBRID MODEL - used for forecasts)
+
+    a) MCEEMDAN - Modified Complete Ensemble Empirical Mode Decomposition
+       with Adaptive Noise
+       - Splits the consumption signal into IMFs and a residue.
+       - Adds small amounts of white noise many times (20 trials) and
+         averages the results. This avoids "mode mixing", a weakness of
+         plain EMD.
+       - Implemented from the base paper's equations:
+           r1     = average of localmean( x + s0 * U1(noise) )
+           mode1  = x - r1
+           rk     = average of localmean( r(k-1) + s(k-1) * Uk(noise) )
+           modek  = r(k-1) - rk
+       - Noise strength = 0.2
+
+    b) SE - Shannon Entropy
+       - Measures how random or ordered each component is:
+           SE = - sum( p * log2(p) )
+       - The 2 lowest-entropy IMFs + residue are selected.
+
+    c) LSTM - Long Short-Term Memory neural network
+       - A recurrent neural network that remembers patterns over time using
+         input, forget and output gates.
+       - Settings (from the base paper):
+           1 hidden LSTM layer, 100 units
+           Adam optimizer, Mean Squared Error (MSE) loss
+       - Input window: last 6 months
+       - Training: up to 300 epochs with early stopping (stops when the
+         validation error stops improving for 30 epochs)
+       - Data split: 60% training, 20% validation, 20% testing (by time)
+
+    Used when a household has 12 or more months of readings.
+
+(2) LSTM  (plain LSTM - baseline, "Case I" in the base paper)
+    The same LSTM, but without decomposition. Used for forecasting when a
+    household has only 6 to 11 months of readings (not enough for the
+    decomposition).
+
+(3) NAIVE / PERSISTENCE  (baseline)
+    Predicts that next month = this month. A good model must beat this.
+
+(4) SEASONAL NAIVE  (baseline)
+    Predicts that next month = the same month last year.
+
+Evaluation metrics (calculated on the test data):
+    MAE   - Mean Absolute Error            (lower is better)
+    RMSE  - Root Mean Square Error         (lower is better)
+    MAPE  - Mean Absolute Percentage Error (lower is better)
+    R     - correlation coefficient        (closer to 1 is better)
+    R2    - coefficient of determination   (closer to 1 is better)
+
+Changes from the base paper (and why):
+  - Monthly data instead of hourly: the project dataset and electricity
+    bills are monthly.
+  - No weather data: the dataset has no temperature, humidity or rainfall,
+    so month-of-year features are used instead.
+  - Leakage-free decomposition: each forecast only decomposes the months
+    BEFORE it, so the model never sees future data.
+  - The model predicts the change from last month instead of the absolute
+    value. This keeps it accurate even though consumption grew a lot from
+    2013 to 2024.
+
+
+-------------------------------------------------------------------------------
+7. DATASET USED
+-------------------------------------------------------------------------------
+
+Name    : India's Electricity Consumption Dataset (Kaggle)
+Link    : https://www.kaggle.com/datasets/aryankhurana1701/state-wise-electricity-consumption-in-india
+Source  : POSOCO (Power System Operation Corporation, Government of India)
+Content : Daily electricity consumption of each Indian state, January 2013
+          to September 2024, in Mega Units (MU). 1 MU = 1 million units.
+
+How it was prepared (tools/prepare_posoco_dataset.py):
+  - Converted from one column per state into rows: Year, Month, State, Units
+  - Monthly total = average daily consumption x number of days in the month
+  - Months with fewer than 15 days of data are left out and later filled
+    by interpolation
+  - Removed columns that are not states: Total Consumption, DVC, Essar steel
+
+Result: 34 states/UTs, 4,467 monthly records (July 2013 - September 2024),
+of which 326 months are interpolated.
+
+NOT used: electricity_bill_dataset.csv. Its bill column is exactly
+"MonthlyHours x TariffRate" on every row (a formula, not real usage), and it
+has no household ID or year, so there is no history to forecast from.
+
+
+-------------------------------------------------------------------------------
+8. MODEL RESULTS (on 823 test months the model never saw)
+-------------------------------------------------------------------------------
+
+  Model                    MAE (MU)   RMSE (MU)   MAPE     R2
+  -----------------------  ---------  ----------  -------  ------
+  MCEEMDAN-SE-LSTM           261.8       488.5     6.17%   0.988   <- best
+  LSTM                       288.8       523.7     6.88%   0.986
+  Naive (last month)         326.1       609.1     7.69%   0.981
+  Seasonal naive             377.1       684.0     9.33%   0.976
+
+  - The hybrid model has the lowest error of all four models.
+  - Decomposition + entropy selection improved the LSTM's MAE by about 9%.
+  - These numbers were measured by this project on its own dataset. They are
+    NOT the numbers from the base paper.
+  - Results vary slightly each time the model is retrained, because neural
+    network training is random.
+
+  A first training run that predicted the absolute level was worse than the
+  naive baseline (MAE 418.5). Switching to predicting the month-to-month
+  change fixed this. Both runs are kept in the app for comparison.
+
+
+-------------------------------------------------------------------------------
+9. TECHNOLOGIES USED
+-------------------------------------------------------------------------------
+
+  Backend        : Python 3.11, Flask
+  Database       : SQLite with SQLAlchemy
+  Machine learning: TensorFlow / Keras (LSTM), PyEMD (EMD), NumPy, pandas
+  Frontend       : HTML, Jinja2 templates, Tailwind CSS, JavaScript
+  Animations     : GSAP, ScrollTrigger, Lenis smooth scroll, three.js
+  Charts         : Chart.js
+  Reports        : ReportLab (PDF), CSV
+  Security       : password hashing, login sessions, CSRF protection,
+                   role-based access (user / admin), input validation
+  Testing        : pytest (63 automated tests)
+
+
+-------------------------------------------------------------------------------
+10. IMPORTANT FILES AND FOLDERS
+-------------------------------------------------------------------------------
+
+  run.py                           start the application
+  config.py                        settings (read from .env)
+  .env                             secret key and settings (do not share)
+  requirements.txt                 Python packages
+  README.md                        full technical documentation + API list
+  PROJECT_GUIDE.txt                this file
+
+  app/services/decomposition.py    MCEEMDAN + Shannon entropy
+  app/services/forecasting.py      LSTM training, evaluation, prediction
+  app/services/preprocessing.py    data cleaning
+  app/services/billing.py          bill calculation
+  app/services/alerts.py           alert rules
+  app/services/insights.py         personalised insights
+  app/routes/                      web pages and APIs
+  app/models/                      database tables
+  app/templates/                   HTML pages
+  app/static/                      CSS, JavaScript, libraries
+
+  data/india_state_monthly_2013_2024.csv   prepared dataset
+  tools/prepare_posoco_dataset.py          dataset converter
+  instance/smart_electricity.db            database
+  instance/models/                         trained model files
+  tests/                                   automated tests
+
+
+-------------------------------------------------------------------------------
+11. COMMON PROBLEMS AND FIXES
+-------------------------------------------------------------------------------
+
+  "SECRET_KEY is not set"
+      Create .env from .env.example and set SECRET_KEY.
+
+  "No trained model is active yet"
+      An admin must upload a dataset and train a model, then activate it.
+
+  "At least 6 months of readings are needed"
+      Add more monthly readings for the household.
+
+  The page looks unstyled after editing templates
+      Run:  npm install   then   npm run build:css
+
+  A training run shows "Interrupted"
+      The server was stopped during training. Start a new run.
+
+  Port 5000 is already in use
+      Stop the other program, or set PORT=5001 in .env.
+
+  TensorFlow does not install
+      Use 64-bit Python 3.10 - 3.12.
+
+===============================================================================

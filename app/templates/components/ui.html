@@ -1,0 +1,103 @@
+{% from "components/icons.html" import icon %}
+
+{# ---------- Page header with breadcrumb and actions slot #}
+{% macro page_header(title, subtitle=None, crumbs=None) -%}
+<header class="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between" data-animate="header">
+  <div class="min-w-0">
+    {% if crumbs %}
+    <nav class="breadcrumb mb-2" aria-label="Breadcrumb">
+      {% for label, href in crumbs %}
+        {% if href %}<a href="{{ href }}">{{ label }}</a>{{ icon('chevron-right', 'h-3 w-3') }}{% else %}<span aria-current="page">{{ label }}</span>{% endif %}
+      {% endfor %}
+    </nav>
+    {% endif %}
+    <h1 class="page-title">{{ title }}</h1>
+    {% if subtitle %}<p class="mt-1.5 max-w-2xl text-sm text-muted">{{ subtitle }}</p>{% endif %}
+  </div>
+  {% if caller %}<div class="flex flex-wrap items-center gap-2">{{ caller() }}</div>{% endif %}
+</header>
+{%- endmacro %}
+
+{# ---------- Form field: label + control + hint + error slot #}
+{% macro field(name, label, type='text', value='', error=None, hint=None, attrs='', placeholder='') -%}
+<div class="field" data-field="{{ name }}" {% if error %}data-state="error"{% endif %}>
+  <label class="label" for="f-{{ name }}">{{ label }}</label>
+  <input class="input" id="f-{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ value }}" placeholder="{{ placeholder }}"
+         {% if error %}aria-invalid="true"{% endif %} aria-describedby="e-{{ name }}{% if hint %} h-{{ name }}{% endif %}" {{ attrs|safe }}>
+  {% if hint %}<p class="hint" id="h-{{ name }}">{{ hint }}</p>{% endif %}
+  <p class="field-error" id="e-{{ name }}" role="alert" {% if not error %}hidden{% endif %}>{{ error or '' }}</p>
+</div>
+{%- endmacro %}
+
+{# ---------- Status badge for alert levels #}
+{% macro level_badge(level) -%}
+<span class="badge badge-dot badge-{{ level }}">{{ {'safe': 'Safe', 'approaching': 'Approaching', 'exceeded': 'Exceeded'}.get(level, level|title) }}</span>
+{%- endmacro %}
+
+{# ---------- Empty state #}
+{% macro empty_state(icon_name, title, text, action_label=None, action_href=None) -%}
+<div class="empty-state">
+  <div class="empty-icon">{{ icon(icon_name, 'h-6 w-6') }}</div>
+  <h3 class="text-title">{{ title }}</h3>
+  <p class="mt-1 max-w-sm text-sm text-muted">{{ text }}</p>
+  {% if action_label %}<a href="{{ action_href }}" class="btn btn-primary mt-5">{{ action_label }}{{ icon('arrow-right', 'btn-icon btn-icon-shift') }}</a>{% endif %}
+</div>
+{%- endmacro %}
+
+{# ---------- Modal shell (opened by ui.openModal(id)) #}
+{% macro modal(id, title, description=None, size='sm:max-w-lg') -%}
+{# The panel sits in a flex frame (not translate-centred) so GSAP transforms never fight the layout. #}
+<div id="{{ id }}" class="hidden" role="dialog" aria-modal="true" aria-labelledby="{{ id }}-title" data-modal>
+  <div class="modal-backdrop" data-modal-close></div>
+  <div class="modal-frame">
+    <div class="modal-panel {{ size }}" data-modal-panel tabindex="-1">
+      <div class="flex items-start justify-between gap-4 border-b border-line px-6 py-5">
+        <div>
+          <h2 id="{{ id }}-title" class="text-title">{{ title }}</h2>
+          {% if description %}<p class="mt-1 text-sm text-muted">{{ description }}</p>{% endif %}
+        </div>
+        <button type="button" class="btn btn-ghost btn-icon-only -mr-2 -mt-1" data-modal-close aria-label="Close dialog">{{ icon('x', 'h-4 w-4') }}</button>
+      </div>
+      <div class="px-6 py-5">{{ caller() }}</div>
+    </div>
+  </div>
+</div>
+{%- endmacro %}
+
+{# ---------- Data table shell driven by static/js/components/data-table.js #}
+{% macro table_shell(id, columns, empty_title, empty_text, empty_icon='table') -%}
+<div class="card overflow-hidden" id="{{ id }}" data-table>
+  {% if caller %}<div class="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:items-center sm:justify-between">{{ caller() }}</div>{% endif %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr>{% for c in columns %}<th scope="col" class="{{ 'text-right' if c.endswith('#r') else '' }}">{{ c.replace('#r', '') }}</th>{% endfor %}</tr></thead>
+      <tbody data-table-body>
+        {% for _ in range(4) %}<tr>{% for c in columns %}<td><div class="skeleton h-4 w-3/4"></div></td>{% endfor %}</tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div data-table-empty hidden>{{ empty_state(empty_icon, empty_title, empty_text) }}</div>
+  <div data-table-error hidden class="empty-state">
+    <div class="empty-icon bg-danger-soft text-danger">{{ icon('alert', 'h-6 w-6') }}</div>
+    <h3 class="text-title">Couldn't load data</h3>
+    <p class="mt-1 text-sm text-muted" data-table-error-text></p>
+    <button type="button" class="btn btn-secondary mt-4" data-table-retry>{{ icon('refresh', 'h-4 w-4') }}Try again</button>
+  </div>
+  <div class="pager" data-table-pager hidden>
+    <span data-table-summary aria-live="polite"></span>
+    <div class="flex gap-1.5">
+      <button type="button" class="btn btn-secondary btn-sm" data-page="prev" aria-label="Previous page">{{ icon('chevron-left', 'h-4 w-4') }}</button>
+      <button type="button" class="btn btn-secondary btn-sm" data-page="next" aria-label="Next page">{{ icon('chevron-right', 'h-4 w-4') }}</button>
+    </div>
+  </div>
+</div>
+{%- endmacro %}
+
+{# ---------- Search input #}
+{% macro search(placeholder='Search…', name='q') -%}
+<label class="relative block w-full sm:w-64">
+  <span class="sr-only">{{ placeholder }}</span>
+  <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted">{{ icon('search', 'h-4 w-4') }}</span>
+  <input type="search" name="{{ name }}" class="input pl-9" placeholder="{{ placeholder }}" data-table-search autocomplete="off">
+</label>
+{%- endmacro %}

@@ -1,0 +1,168 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import page_header, level_badge, empty_state %}
+{% block title %}Dashboard{% endblock %}
+{% block page_id %}dashboard{% endblock %}
+{% block vendor_scripts %}<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>{% endblock %}
+{% block page_data %}<script type="application/json" id="dashboard-data">{{ data|tojson }}</script>{% endblock %}
+{% block content %}
+{% if not data %}
+  {{ empty_state('home', 'No household yet', 'Create a household to start tracking consumption.', 'Create household', url_for('pages.settings') ~ '#households') }}
+{% else %}
+{% set k = data.kpis %}{% set p = data.latest_prediction %}{% set hh = data.household %}
+{% call page_header('Hello, ' ~ current_user.name.split()[0], hh.name ~ ' · ' ~ hh.state ~ ' · limit ' ~ hh.threshold_units|round|int ~ ' units/month') %}
+  <a href="{{ url_for('pages.readings') }}" class="btn btn-secondary">{{ icon('plus', 'h-4 w-4') }}Add reading</a>
+  <a href="{{ url_for('pages.forecast') }}" class="btn btn-primary" data-magnetic>{{ icon('sparkles', 'h-4 w-4') }}Run forecast</a>
+{% endcall %}
+
+{# ---------- onboarding checklist #}
+{% if k.reading_count < 6 or not data.model_ready or not p %}
+<section class="card card-pad mb-6 border-primary/25 bg-primary-soft/40" data-animate="item" aria-labelledby="onboard-title">
+  <h2 id="onboard-title" class="text-title">Get your first forecast</h2>
+  <ol class="mt-4 grid gap-3 sm:grid-cols-3">
+    {% for done, title, text, href in [
+      (k.reading_count >= 6, 'Add 6+ monthly readings', k.reading_count ~ ' of 6 added · 12 unlock the hybrid model', url_for('pages.readings')),
+      (data.model_ready, 'Model trained', 'An administrator trains the model on uploaded data', url_for('pages.forecast')),
+      (p is not none, 'Run your forecast', 'Predict next month, bill and risk', url_for('pages.forecast'))] %}
+    <li><a href="{{ href }}" class="flex h-full items-start gap-3 rounded-xl border border-line bg-surface p-4 transition hover:border-primary/40">
+      <span class="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full {{ 'bg-success text-white' if done else 'border border-line text-muted' }}">
+        {% if done %}{{ icon('check', 'h-3.5 w-3.5') }}{% else %}<span class="text-caption font-semibold">{{ loop.index }}</span>{% endif %}
+      </span>
+      <span><span class="block text-sm font-semibold">{{ title }}</span><span class="block text-caption text-muted">{{ text }}</span></span>
+    </a></li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
+
+{# ---------- hero: forecast + KPIs #}
+<div class="grid gap-4 lg:grid-cols-3">
+  <section class="card spotlight relative overflow-hidden card-pad lg:col-span-2" data-animate="item" aria-labelledby="fc-title">
+    <div class="flex items-start justify-between gap-4">
+      <div>
+        <p class="eyebrow" id="fc-title">Next month forecast</p>
+        <p class="mt-1 text-sm text-muted">{% if p %}{{ p.target_label }} · {{ p.variant_label }}{% else %}No forecast yet{% endif %}</p>
+      </div>
+      {% if p %}{{ level_badge(p.alert_level) }}{% endif %}
+    </div>
+    {% if p %}
+      {% set pct = (p.predicted_units / p.threshold_units * 100) %}
+      <div class="mt-6 flex flex-wrap items-end gap-x-10 gap-y-4">
+        <div>
+          <p class="font-display text-[3.25rem] font-semibold leading-none tracking-tight tabular"><span data-count="{{ p.predicted_units }}" data-decimals="1">{{ p.predicted_units }}</span><span class="ml-1.5 text-lg font-medium text-muted">units</span></p>
+        </div>
+        <div class="pb-1">
+          <p class="text-caption text-muted">Estimated bill</p>
+          <p class="text-xl font-semibold tabular">{% if p.estimated_bill is not none %}₹<span data-count="{{ p.estimated_bill }}" data-decimals="2">{{ p.estimated_bill }}</span>{% else %}—{% endif %}</p>
+        </div>
+        <div class="pb-1">
+          <p class="text-caption text-muted">{{ 'Remaining before limit' if p.remaining_units >= 0 else 'Over the limit by' }}</p>
+          <p class="text-xl font-semibold tabular {{ 'text-danger' if p.remaining_units < 0 else '' }}">{{ p.remaining_units|abs|round(1) }} units</p>
+        </div>
+      </div>
+      <div class="mt-7" role="img" aria-label="Forecast is {{ pct|round|int }} percent of the {{ p.threshold_units|int }} unit limit">
+        <div class="relative h-3 overflow-hidden rounded-full bg-surface-2">
+          <div class="absolute inset-y-0 left-0 origin-left rounded-full {{ {'safe': 'bg-success', 'approaching': 'bg-warning', 'exceeded': 'bg-danger'}[p.alert_level] }}"
+               style="width: {{ [pct, 100]|min }}%" data-bar></div>
+          <div class="absolute inset-y-0 w-px bg-ink/40" style="left: {{ config.WARNING_RATIO * 100 }}%"></div>
+        </div>
+        <div class="mt-2 flex justify-between text-caption text-muted tabular">
+          <span>0</span><span>{{ (p.threshold_units * config.WARNING_RATIO)|round|int }} warn</span><span>{{ p.threshold_units|int }} limit</span>
+        </div>
+      </div>
+    {% else %}
+      <div class="mt-6 flex flex-col items-start gap-4">
+        <p class="max-w-md text-sm text-muted">Once you have at least six months of readings and a trained model, generate a forecast to see predicted units, the estimated bill and your risk against the limit.</p>
+        <a href="{{ url_for('pages.forecast') }}" class="btn btn-primary">Go to forecast{{ icon('arrow-right', 'btn-icon btn-icon-shift') }}</a>
+      </div>
+    {% endif %}
+  </section>
+
+  <div class="grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
+    <section class="card card-pad" data-animate="item">
+      <p class="eyebrow">Last month</p>
+      {% if k.last_units is not none %}
+        <p class="mt-3 kpi-value"><span data-count="{{ k.last_units }}" data-decimals="1">{{ k.last_units }}</span> <span class="text-sm font-medium text-muted">units</span></p>
+        <p class="mt-2 text-caption text-muted">{{ k.last_label }}
+          {% if k.change_pct is not none %}<span class="ml-1 font-semibold {{ 'text-danger' if k.change_pct > 0 else 'text-success' }}">{{ '+' if k.change_pct > 0 }}{{ k.change_pct }}%</span> vs previous{% endif %}</p>
+      {% else %}<p class="mt-3 text-sm text-muted">No readings yet</p>{% endif %}
+    </section>
+    <section class="card card-pad" data-animate="item">
+      <p class="eyebrow">12-month average</p>
+      {% if k.avg_12 is not none %}
+        <p class="mt-3 kpi-value"><span data-count="{{ k.avg_12 }}" data-decimals="1">{{ k.avg_12 }}</span> <span class="text-sm font-medium text-muted">units</span></p>
+        <p class="mt-2 text-caption text-muted">{{ k.reading_count }} readings recorded</p>
+      {% else %}<p class="mt-3 text-sm text-muted">—</p>{% endif %}
+    </section>
+    <section class="card card-pad" data-animate="item">
+      <p class="eyebrow">Your forecast accuracy</p>
+      {% if k.forecast_mae is not none %}
+        <p class="mt-3 kpi-value">±<span data-count="{{ k.forecast_mae }}" data-decimals="1">{{ k.forecast_mae }}</span> <span class="text-sm font-medium text-muted">units</span></p>
+        <p class="mt-2 text-caption text-muted">Mean absolute error over {{ k.evaluated_count }} month(s) with actuals</p>
+      {% else %}<p class="mt-3 text-sm text-muted">Shown once a forecast month has an actual reading.</p>{% endif %}
+    </section>
+  </div>
+</div>
+
+{# ---------- consumption chart #}
+<section class="card mt-4" data-animate="item" aria-labelledby="chart-title">
+  <div class="flex flex-col gap-1 border-b border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+    <div><h2 id="chart-title" class="section-title">Consumption vs forecast</h2><p class="text-caption text-muted">Last 18 months · dashed line is your limit</p></div>
+    <a href="{{ url_for('pages.history') }}" class="btn btn-ghost btn-sm">Prediction history{{ icon('arrow-right', 'h-3.5 w-3.5') }}</a>
+  </div>
+  <div class="px-3 pb-4 pt-4 sm:px-5">
+    {% if data.chart.labels %}
+      <div class="relative h-[300px]"><canvas id="usage-chart" aria-label="Monthly consumption with forecasts" role="img"></canvas></div>
+    {% else %}
+      {{ empty_state('chart', 'No consumption yet', 'Add monthly readings to see your trend.', 'Add readings', url_for('pages.readings')) }}
+    {% endif %}
+  </div>
+</section>
+
+{# ---------- alerts + appliances #}
+<div class="mt-4 grid gap-4 lg:grid-cols-5">
+  <section class="card lg:col-span-3" data-animate="item" aria-labelledby="alerts-title">
+    <div class="flex items-center justify-between border-b border-line px-5 py-4 sm:px-6">
+      <h2 id="alerts-title" class="section-title">Recent alerts</h2>
+      <a href="{{ url_for('pages.alerts') }}" class="btn btn-ghost btn-sm">View all</a>
+    </div>
+    {% if data.alerts %}
+    <ul class="divide-y divide-line">
+      {% for a in data.alerts %}
+      <li class="flex gap-3 px-5 py-4 sm:px-6">
+        <span class="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full {{ 'bg-danger-soft text-danger' if a.level == 'exceeded' else 'bg-warning-soft text-warning' }}">{{ icon('alert', 'h-4 w-4') }}</span>
+        <div class="min-w-0 flex-1">
+          <p class="text-sm font-semibold {{ '' if a.is_read else 'text-ink' }}">{{ a.title }}{% if not a.is_read %}<span class="ml-2 inline-block h-2 w-2 rounded-full bg-primary align-middle" aria-label="Unread"></span>{% endif %}</p>
+          <p class="mt-0.5 text-sm text-muted">{{ a.message }}</p>
+          <p class="mt-1 text-caption text-muted" data-datetime="{{ a.created_at }}"></p>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+      {{ empty_state('check-circle', 'All clear', 'You will be alerted here when a forecast approaches or exceeds your limit.') }}
+    {% endif %}
+  </section>
+
+  <section class="card lg:col-span-2" data-animate="item" aria-labelledby="app-title">
+    <div class="flex items-center justify-between border-b border-line px-5 py-4 sm:px-6">
+      <h2 id="app-title" class="section-title">Top appliances</h2>
+      <a href="{{ url_for('pages.appliances') }}" class="btn btn-ghost btn-sm">Manage</a>
+    </div>
+    {% if data.appliances %}
+    <ul class="space-y-4 px-5 py-5 sm:px-6">
+      {% for a in data.appliances %}
+      {% set share = (a.monthly_kwh / data.appliance_total * 100) if data.appliance_total else 0 %}
+      <li>
+        <div class="flex items-baseline justify-between gap-3 text-sm"><span class="truncate font-medium">{{ a.name }}</span><span class="shrink-0 tabular text-muted">{{ a.monthly_kwh }} kWh</span></div>
+        <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-2"><div class="h-full origin-left rounded-full bg-primary" style="width: {{ share }}%" data-bar></div></div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+      {{ empty_state('plug', 'No appliances', 'Add appliances to see which ones dominate your usage.', 'Add appliances', url_for('pages.appliances')) }}
+    {% endif %}
+  </section>
+</div>
+{% endif %}
+{% endblock %}

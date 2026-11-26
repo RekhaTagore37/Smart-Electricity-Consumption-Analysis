@@ -1,0 +1,12 @@
+{
+  "name": "smart-electricity-ui",
+  "private": true,
+  "description": "Tailwind CSS build for the Smart Electricity Usage Analysis Flask app",
+  "scripts": {
+    "build:css": "tailwindcss -i ./app/static/css/input.css -o ./app/static/css/app.css --minify",
+    "watch:css": "tailwindcss -i ./app/static/css/input.css -o ./app/static/css/app.css --watch"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
+  }
+}

@@ -1,0 +1,163 @@
+{% extends "layouts/public.html" %}
+{% from "components/icons.html" import icon %}
+{% block title %}Forecast your electricity use{% endblock %}
+{% block page_id %}landing{% endblock %}
+{% block content %}
+{% set threshold = config.DEFAULT_THRESHOLD_UNITS|int %}
+{% set warn = (config.DEFAULT_THRESHOLD_UNITS * config.WARNING_RATIO)|int %}
+
+{# ================================================================ HERO #}
+<section class="relative overflow-hidden pb-20 pt-28 sm:pt-36">
+  <div class="grid-bg pointer-events-none absolute inset-0 opacity-60" aria-hidden="true"></div>
+  <div class="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] opacity-90 [mask-image:linear-gradient(to_bottom,transparent,black_35%)]" data-hero-field aria-hidden="true"></div>
+  <div class="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" aria-hidden="true"></div>
+
+  <div class="relative mx-auto max-w-content px-4 text-center sm:px-6">
+    <a href="{{ url_for('main.methodology') }}" class="mx-auto inline-flex items-center gap-2 rounded-full border border-line bg-surface/80 py-1 pl-1 pr-3 text-caption font-medium text-muted shadow-soft backdrop-blur transition hover:text-ink" data-animate="hero">
+      <span class="rounded-full bg-primary-soft px-2 py-0.5 font-semibold text-primary">IEEE Access 2025</span>
+      MCEEMDAN · Shannon entropy · LSTM {{ icon('arrow-right', 'h-3 w-3') }}
+    </a>
+    <h1 class="mx-auto mt-6 max-w-4xl text-display-xl" data-split data-animate="hero-title">
+      Know your next bill <span class="text-gradient">before it arrives.</span>
+    </h1>
+    <p class="mx-auto mt-6 max-w-2xl text-base text-muted sm:text-lg" data-animate="hero">
+      Smart Electricity Usage Analysis learns from your monthly readings, forecasts next month's units with a hybrid
+      decomposition + LSTM model, estimates the bill on your tariff and warns you before you cross {{ threshold }} units.
+    </p>
+    <div class="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row" data-animate="hero">
+      <a href="{{ url_for('main.start') }}" class="btn btn-primary btn-lg w-full sm:w-auto" data-magnetic>
+        {{ 'Open your dashboard' if current_user.is_authenticated else 'Start monitoring — free' }}{{ icon('arrow-right', 'btn-icon btn-icon-shift') }}
+      </a>
+      <a href="#how" class="btn btn-secondary btn-lg w-full sm:w-auto">See how it works</a>
+    </div>
+  </div>
+
+  {# Pipeline strip — mirrors the project architecture #}
+  <div class="relative mx-auto mt-20 max-w-content px-4 sm:px-6" data-pipeline>
+    <ol class="grid grid-cols-2 gap-3 md:grid-cols-5" data-stagger>
+      {% for step, sub, ic in [
+        ('Readings', 'Year · Month · State · Units', 'table'),
+        ('Preprocess', 'Clean, de-duplicate, impute', 'layers'),
+        ('MCEEMDAN + SE', 'Decompose, keep low-entropy IMFs', 'activity'),
+        ('LSTM forecast', '1 layer · 100 units · Adam', 'cpu'),
+        ('Bill & alert', 'Slab tariff · ' ~ threshold ~ '-unit limit', 'bell')] %}
+      <li class="card relative flex items-center gap-3 p-4 transition-colors {{ 'col-span-2 md:col-span-1' if loop.last else '' }}" data-pipeline-node>
+        <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-surface-2 text-primary">{{ icon(ic, 'h-[18px] w-[18px]') }}</span>
+        <span class="min-w-0 text-left">
+          <span class="block text-sm font-semibold">{{ step }}</span>
+          <span class="block truncate text-caption text-muted">{{ sub }}</span>
+        </span>
+        {% if not loop.last %}<span class="absolute -right-2.5 top-1/2 hidden -translate-y-1/2 text-muted md:block">{{ icon('chevron-right', 'h-4 w-4') }}</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+  </div>
+</section>
+
+{# ================================================================ FEATURES (bento) #}
+<section id="features" class="mx-auto max-w-content scroll-mt-24 px-4 py-20 sm:px-6 sm:py-28">
+  <div class="max-w-2xl" data-animate="reveal">
+    <p class="eyebrow">What it does</p>
+    <h2 class="mt-3 text-display-lg">One place to monitor, predict and act on household consumption.</h2>
+  </div>
+
+  <div class="mt-12 grid gap-4 md:grid-cols-6" data-stagger>
+    <article class="card spotlight card-interactive card-pad md:col-span-4">
+      <span class="badge badge-primary">{{ icon('trend', 'h-3.5 w-3.5') }} Forecasting</span>
+      <h3 class="mt-4 text-heading">Next-month units from your own history</h3>
+      <p class="mt-2 max-w-lg text-sm text-muted">The load series is decomposed with MCEEMDAN, the lowest-entropy components are selected with Shannon entropy, and an LSTM predicts the next month — evaluated live against a plain LSTM and naive baselines with MAE, RMSE, MAPE and R².</p>
+      <div class="mt-6 flex flex-wrap gap-2 text-caption">
+        {% for m in ['MAE', 'RMSE', 'MAPE', 'R²', 'R'] %}<span class="rounded-lg border border-line bg-surface-2 px-2.5 py-1 font-mono">{{ m }}</span>{% endfor %}
+      </div>
+    </article>
+    <article class="card spotlight card-interactive card-pad md:col-span-2">
+      <span class="badge badge-warning">{{ icon('bell', 'h-3.5 w-3.5') }} Early warning</span>
+      <h3 class="mt-4 text-heading">{{ threshold }}-unit alerts</h3>
+      <p class="mt-2 text-sm text-muted">Warned at {{ warn }} units, alerted when the forecast crosses {{ threshold }} — with the units you have left.</p>
+    </article>
+    <article class="card spotlight card-interactive card-pad md:col-span-2">
+      <span class="badge badge-success">{{ icon('receipt', 'h-3.5 w-3.5') }} Bill estimate</span>
+      <h3 class="mt-4 text-heading">Telescopic slab billing</h3>
+      <p class="mt-2 text-sm text-muted">Telangana LT-I domestic bands by default; every slab is editable by an administrator.</p>
+    </article>
+    <article class="card spotlight card-interactive card-pad md:col-span-2">
+      <span class="badge badge-neutral">{{ icon('plug', 'h-3.5 w-3.5') }} Appliances</span>
+      <h3 class="mt-4 text-heading">Find the heavy hitters</h3>
+      <p class="mt-2 text-sm text-muted">Estimate kWh per appliance and see exactly how many hours to cut to stay under the limit.</p>
+    </article>
+    <article class="card spotlight card-interactive card-pad md:col-span-2">
+      <span class="badge badge-neutral">{{ icon('chart', 'h-3.5 w-3.5') }} Analytics</span>
+      <h3 class="mt-4 text-heading">Monthly, seasonal, state-wise</h3>
+      <p class="mt-2 text-sm text-muted">Explore uploaded datasets by month, season, year and region, then export clean CSV for Power BI.</p>
+    </article>
+  </div>
+</section>
+
+{# ================================================================ HOW IT WORKS (scrubbed timeline) #}
+<section id="how" class="scroll-mt-24 border-y border-line bg-surface">
+  <div class="mx-auto grid max-w-content gap-12 px-4 py-20 sm:px-6 sm:py-28 lg:grid-cols-[1fr_1.2fr]">
+    <div class="lg:sticky lg:top-28 lg:self-start" data-animate="reveal">
+      <p class="eyebrow">How it works</p>
+      <h2 class="mt-3 text-display-lg">From meter reading to an action you can take.</h2>
+      <p class="mt-4 max-w-md text-muted">Four steps, each backed by a real endpoint and stored in the database — nothing on this page is a mock-up.</p>
+    </div>
+    <ol class="relative space-y-10 pl-10">
+      <span class="absolute left-[15px] top-2 h-[calc(100%-1rem)] w-px bg-line" aria-hidden="true"></span>
+      <span class="absolute left-[15px] top-2 h-[calc(100%-1rem)] w-px origin-top bg-primary" data-progress-line aria-hidden="true"></span>
+      {% for title, text in [
+        ('Add your readings', 'Enter monthly units or import a CSV/Excel file with Month and Units columns. Duplicates and gaps are handled automatically.'),
+        ('Generate a forecast', 'With 12+ months of history the hybrid MCEEMDAN-SE-LSTM model is used; with 6–11 months the plain LSTM steps in.'),
+        ('See the bill and the risk', 'The forecast is priced with your tariff slabs and classified as safe, approaching or exceeded against your limit.'),
+        ('Act on the insight', 'Compare with last month and last year, see which appliances dominate, and download a PDF report.')] %}
+      <li class="relative" data-animate="reveal">
+        <span class="absolute -left-10 grid h-8 w-8 place-items-center rounded-full border border-line bg-surface font-mono text-caption font-semibold text-primary">{{ loop.index }}</span>
+        <h3 class="text-title">{{ title }}</h3>
+        <p class="mt-1.5 text-sm text-muted">{{ text }}</p>
+      </li>
+      {% endfor %}
+    </ol>
+  </div>
+</section>
+
+{# ================================================================ THRESHOLD GAUGE #}
+<section class="mx-auto grid max-w-content items-center gap-12 px-4 py-20 sm:px-6 sm:py-28 lg:grid-cols-2">
+  <div data-animate="reveal">
+    <p class="eyebrow">The {{ threshold }}-unit line</p>
+    <h2 class="mt-3 text-display-lg">Warned early, not after the bill.</h2>
+    <ul class="mt-6 space-y-3 text-sm">
+      <li class="flex items-center gap-3"><span class="badge badge-dot badge-safe">Safe</span><span class="text-muted">Forecast below {{ warn }} units</span></li>
+      <li class="flex items-center gap-3"><span class="badge badge-dot badge-approaching">Approaching</span><span class="text-muted">{{ warn }}–{{ threshold - 1 }} units ({{ (config.WARNING_RATIO * 100)|int }}% of the limit)</span></li>
+      <li class="flex items-center gap-3"><span class="badge badge-dot badge-exceeded">Exceeded</span><span class="text-muted">{{ threshold }} units or more</span></li>
+    </ul>
+    <p class="mt-4 text-caption text-muted">The limit is configurable per household.</p>
+  </div>
+  <figure class="card card-pad mx-auto w-full max-w-md" data-animate="reveal">
+    {% set max_u = threshold * 1.5 %}
+    <svg viewBox="0 0 200 116" class="w-full" role="img" aria-label="Gauge illustrating the safe, approaching and exceeded zones">
+      {% macro arc(from_u, to_u, cls) -%}
+        {% set a0 = 3.14159 * (1 - from_u / max_u) %}{% set a1 = 3.14159 * (1 - to_u / max_u) %}
+        <path d="M {{ 100 + 80 * a0|cos_ }} {{ 104 - 80 * a0|sin_ }} A 80 80 0 0 1 {{ 100 + 80 * a1|cos_ }} {{ 104 - 80 * a1|sin_ }}" class="{{ cls }}" fill="none" stroke-width="14" stroke-linecap="butt"/>
+      {%- endmacro %}
+      {{ arc(0, warn, 'stroke-success') }}
+      {{ arc(warn, threshold, 'stroke-warning') }}
+      {{ arc(threshold, max_u, 'stroke-danger') }}
+      <g data-gauge-needle data-angle="{{ (185 / max_u * 180 - 90)|round(1) }}" style="transform-origin: 100px 104px; transform: rotate(-90deg)">
+        <line x1="100" y1="104" x2="100" y2="34" class="stroke-ink" stroke-width="3" stroke-linecap="round"/>
+      </g>
+      <circle cx="100" cy="104" r="6" class="fill-ink"/>
+    </svg>
+    <figcaption class="mt-2 text-center text-caption text-muted">Illustration only — your gauge uses your own forecast.</figcaption>
+  </figure>
+</section>
+
+{# ================================================================ CTA #}
+<section class="mx-auto max-w-content px-4 pb-24 sm:px-6">
+  <div class="relative overflow-hidden rounded-3xl bg-ink px-6 py-14 text-center text-bg sm:px-12" data-animate="reveal">
+    <div class="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-primary/40 blur-3xl" aria-hidden="true"></div>
+    <div class="pointer-events-none absolute -bottom-24 -left-16 h-72 w-72 rounded-full bg-accent/30 blur-3xl" aria-hidden="true"></div>
+    <h2 class="relative mx-auto max-w-2xl text-display-lg !text-bg">Start with last month's reading.</h2>
+    <p class="relative mx-auto mt-4 max-w-lg text-bg/70">Six months of readings unlock forecasting; twelve unlock the full hybrid model.</p>
+    <a href="{{ url_for('main.start') }}" class="btn btn-lg relative mt-8 bg-bg text-ink hover:bg-bg/90" data-magnetic>Create your account{{ icon('arrow-right', 'btn-icon btn-icon-shift') }}</a>
+  </div>
+</section>
+{% endblock %}

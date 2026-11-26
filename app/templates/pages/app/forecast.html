@@ -1,0 +1,63 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import page_header, empty_state %}
+{% block title %}Forecast{% endblock %}
+{% block page_id %}forecast{% endblock %}
+{% block content %}
+{% set window = params.get('window', 6) %}{% set min_hist = params.get('min_history', 12) %}
+{% call page_header('Forecast next month', 'Predict units, estimate the bill and check the risk against your limit for ' ~ (active_household.name if active_household else 'your household') ~ '.') %}{% endcall %}
+
+<div class="grid gap-4 lg:grid-cols-3">
+  <section class="card card-pad lg:col-span-1" data-animate="item" aria-labelledby="readiness-title">
+    <h2 id="readiness-title" class="section-title">Readiness</h2>
+    <ul class="mt-4 space-y-4 text-sm">
+      <li class="flex gap-3">
+        <span class="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full {{ 'bg-success text-white' if run else 'bg-warning-soft text-warning' }}">{{ icon('check' if run else 'alert', 'h-3.5 w-3.5') }}</span>
+        <div>
+          <p class="font-semibold">{{ 'Model #' ~ run.id ~ ' active' if run else 'No active model' }}</p>
+          <p class="text-caption text-muted">{% if run %}Trained {{ run.finished_at.strftime('%d %b %Y') }}{% else %}An administrator must train a model on uploaded data.{% endif %}</p>
+        </div>
+      </li>
+      <li class="flex gap-3">
+        <span class="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full {{ 'bg-success text-white' if reading_count >= window else 'bg-warning-soft text-warning' }}">{{ icon('check' if reading_count >= window else 'alert', 'h-3.5 w-3.5') }}</span>
+        <div>
+          <p class="font-semibold">{{ reading_count }} month{{ '' if reading_count == 1 else 's' }} of readings</p>
+          <p class="text-caption text-muted">
+            {% if reading_count >= min_hist %}Hybrid MCEEMDAN-SE-LSTM will be used.
+            {% elif reading_count >= window %}Plain LSTM will be used — add {{ min_hist - reading_count }} more for the hybrid model.
+            {% else %}Add {{ window - reading_count }} more to enable forecasting.{% endif %}
+          </p>
+        </div>
+      </li>
+    </ul>
+    {% if run and run.metrics %}
+    <div class="mt-6 rounded-xl bg-surface-2 p-4">
+      <p class="eyebrow">Model test accuracy</p>
+      <dl class="mt-3 grid grid-cols-3 gap-3 text-center">
+        {% set m = run.metrics.get('ceemdan_se_lstm', {}) %}
+        {% for key in ['MAE', 'RMSE', 'MAPE'] %}
+        <div><dt class="text-caption text-muted">{{ key }}</dt><dd class="font-semibold tabular">{{ m.get(key) if m.get(key) is not none else '—' }}{{ '%' if key == 'MAPE' and m.get(key) is not none else '' }}</dd></div>
+        {% endfor %}
+      </dl>
+      <p class="mt-3 text-caption text-muted">Held-out test months of the training data ({{ m.get('n', 0) }} forecasts).</p>
+    </div>
+    {% endif %}
+    <button type="button" class="btn btn-primary btn-lg mt-6 w-full" data-run-forecast {{ 'disabled' if not run or reading_count < window }} data-magnetic>
+      {{ icon('sparkles', 'h-4 w-4') }}Generate forecast
+    </button>
+    {% if reading_count < window %}<a href="{{ url_for('pages.readings') }}" class="btn btn-ghost mt-2 w-full">Add readings</a>{% endif %}
+  </section>
+
+  <section class="lg:col-span-2" aria-live="polite" aria-labelledby="result-title">
+    <h2 id="result-title" class="sr-only">Forecast result</h2>
+    <div data-result-loading hidden class="card card-pad">
+      <div class="flex items-center gap-3"><span class="h-5 w-5 animate-spin rounded-full border-2 border-primary border-r-transparent"></span><p class="text-sm font-medium">Decomposing your history and running the LSTM…</p></div>
+      <div class="mt-6 space-y-3"><div class="skeleton h-12 w-1/3"></div><div class="skeleton h-3 w-full"></div><div class="skeleton h-24 w-full"></div></div>
+    </div>
+    <div data-result-empty class="card" data-animate="item">
+      {{ empty_state('trend', 'No forecast yet', 'Generate a forecast to see predicted units, the estimated bill, your risk level and personalised insights.') }}
+    </div>
+    <div data-result hidden></div>
+  </section>
+</div>
+{% endblock %}

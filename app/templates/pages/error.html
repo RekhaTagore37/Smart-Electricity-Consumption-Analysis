@@ -1,0 +1,15 @@
+{% extends "layouts/public.html" %}
+{% from "components/icons.html" import icon %}
+{% block title %}{{ title }}{% endblock %}
+{% block page_id %}static{% endblock %}
+{% block content %}
+<section class="mx-auto flex min-h-[70vh] max-w-xl flex-col items-center justify-center px-4 pt-24 text-center">
+  <p class="font-mono text-sm font-semibold text-primary" data-animate="hero">Error {{ code }}</p>
+  <h1 class="mt-3 text-display-lg" data-animate="hero">{{ title }}</h1>
+  <p class="mt-4 text-muted" data-animate="hero">{{ message }}</p>
+  <div class="mt-8 flex gap-3" data-animate="hero">
+    <a href="{{ url_for('pages.dashboard') if current_user.is_authenticated else url_for('main.index') }}" class="btn btn-primary">{{ icon('home', 'h-4 w-4') }}Go home</a>
+    <button type="button" class="btn btn-secondary" onclick="history.back()">Go back</button>
+  </div>
+</section>
+{% endblock %}

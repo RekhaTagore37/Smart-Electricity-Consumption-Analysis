@@ -1,0 +1,40 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import page_header, empty_state %}
+{% block title %}Alerts{% endblock %}
+{% block page_id %}alerts{% endblock %}
+{% block content %}
+{% call page_header('Alerts', 'Raised automatically when a forecast or a recorded month approaches (≥ ' ~ (config.WARNING_RATIO * 100)|int ~ '%) or exceeds your limit, when usage jumps unusually, or when your appliances alone would exceed it.') %}
+  <button type="button" class="btn btn-secondary" data-read-all>{{ icon('check', 'h-4 w-4') }}Mark all as read</button>
+{% endcall %}
+
+<div class="mb-4 flex flex-wrap items-center gap-3" data-animate="item">
+  <div class="tabs" role="tablist" aria-label="Filter alerts" data-tabs>
+    <span class="tab-indicator" data-tab-indicator aria-hidden="true"></span>
+    <button type="button" role="tab" class="tab" aria-selected="true" data-status="">All</button>
+    <button type="button" role="tab" class="tab" aria-selected="false" data-status="unread">Unread</button>
+    <button type="button" role="tab" class="tab" aria-selected="false" data-status="read">Read</button>
+  </div>
+  <label class="sr-only" for="filter-level">Level</label>
+  <select id="filter-level" class="select w-44" data-level>
+    <option value="">All levels</option><option value="approaching">Approaching</option><option value="exceeded">Exceeded</option>
+  </select>
+  <label class="sr-only" for="filter-kind">Type</label>
+  <select id="filter-kind" class="select w-44" data-kind>
+    <option value="">All types</option><option value="forecast">Forecast</option><option value="usage">Recorded usage</option>
+    <option value="spike">Usage spike</option><option value="appliance">Appliance load</option>
+  </select>
+</div>
+
+<section class="card overflow-hidden" data-animate="item" aria-live="polite">
+  <ul class="divide-y divide-line" data-alert-list></ul>
+  <div data-alert-empty hidden>{{ empty_state('check-circle', 'No alerts', 'Nothing here. Alerts appear when a forecast gets close to or over your limit.') }}</div>
+  <div class="pager" data-alert-pager hidden>
+    <span data-alert-summary></span>
+    <div class="flex gap-1.5">
+      <button type="button" class="btn btn-secondary btn-sm" data-page="prev" aria-label="Previous page">{{ icon('chevron-left', 'h-4 w-4') }}</button>
+      <button type="button" class="btn btn-secondary btn-sm" data-page="next" aria-label="Next page">{{ icon('chevron-right', 'h-4 w-4') }}</button>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,34 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import page_header, table_shell, search, modal %}
+{% block title %}Prediction history{% endblock %}
+{% block page_id %}history{% endblock %}
+{% block vendor_scripts %}<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>{% endblock %}
+{% block content %}
+{% call page_header('Prediction history', 'Every forecast is kept so you can compare predicted and actual consumption and track improvements over time.') %}
+  <a href="{{ url_for('pages.predictions_csv') }}" class="btn btn-secondary">{{ icon('download', 'h-4 w-4') }}Export CSV</a>
+{% endcall %}
+
+<section class="card mb-4" data-animate="item" aria-labelledby="avp-title">
+  <div class="border-b border-line px-5 py-4 sm:px-6">
+    <h2 id="avp-title" class="section-title">Predicted vs actual</h2>
+    <p class="text-caption text-muted">Latest forecast per month against the reading you recorded for that month</p>
+  </div>
+  <div class="px-3 py-4 sm:px-5">
+    <div class="relative h-[260px]" data-avp-wrap><canvas id="avp-chart" role="img" aria-label="Predicted versus actual units by month"></canvas></div>
+    <p class="hidden py-10 text-center text-sm text-muted" data-avp-empty>Charts appear once you have forecasts.</p>
+  </div>
+</section>
+
+<div data-animate="item">
+{% call table_shell('history-table', ['Target month', 'Predicted#r', 'Actual#r', 'Error#r', 'Bill#r', 'Status', 'Model', '#r'], 'No forecasts yet', 'Run your first forecast to start building history.', 'history') %}
+  {{ search('Search month, e.g. 2025-06') }}
+  <label class="sr-only" for="filter-level">Status</label>
+  <select id="filter-level" class="select sm:w-44" data-filter="level">
+    <option value="">All statuses</option><option value="safe">Safe</option><option value="approaching">Approaching</option><option value="exceeded">Exceeded</option>
+  </select>
+{% endcall %}
+</div>
+
+{% call modal('detail-modal', 'Forecast details', size='sm:max-w-3xl') %}<div data-detail></div>{% endcall %}
+{% endblock %}

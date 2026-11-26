@@ -1,0 +1,15 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import page_header, table_shell, search %}
+{% block title %}Users{% endblock %}
+{% block page_id %}admin-users{% endblock %}
+{% block page_data %}<script>window.CURRENT_USER_ID = {{ current_user.id|tojson }};</script>{% endblock %}
+{% block content %}
+{% call page_header('Users', 'Manage roles and access. Deactivated users cannot sign in.', [('Admin', url_for('admin.overview')), ('Users', None)]) %}{% endcall %}
+<div data-animate="item">
+{% call table_shell('users-table', ['User', 'Role', 'Status', 'Households#r', 'Joined', '#r'], 'No users found', 'Try a different search.', 'users') %}
+  {{ search('Search name or email') }}
+  <label class="sr-only" for="filter-role">Role</label>
+  <select id="filter-role" class="select sm:w-40" data-filter="role"><option value="">All roles</option><option value="user">Users</option><option value="admin">Admins</option></select>
+{% endcall %}
+</div>
+{% endblock %}

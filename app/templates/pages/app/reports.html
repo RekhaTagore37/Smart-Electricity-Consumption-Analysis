@@ -1,0 +1,24 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import page_header %}
+{% block title %}Reports{% endblock %}
+{% block page_id %}static{% endblock %}
+{% block content %}
+{% call page_header('Reports', 'Generate downloadable reports for ' ~ (active_household.name if active_household else 'your household') ~ '. Files are built from your current data at the moment you click.') %}{% endcall %}
+<div class="grid gap-4 md:grid-cols-3" data-stagger>
+  {% for title, text, href, ic, kind in [
+    ('Household energy report', 'PDF with latest forecast, bill breakdown, insights, 24-month history, forecast-vs-actual, appliances and alerts.', url_for('pages.household_pdf'), 'file', 'PDF'),
+    ('Readings export', 'All monthly readings as CSV (Year, Month, State, Units) — ready for Excel or Power BI.', url_for('pages.readings_csv'), 'table', 'CSV'),
+    ('Prediction history export', 'Every forecast with predicted and actual units, bill estimate and alert level.', url_for('pages.predictions_csv'), 'history', 'CSV')] %}
+  <a href="{{ href }}" class="card spotlight card-interactive card-pad group flex flex-col" download>
+    <div class="flex items-center justify-between">
+      <span class="grid h-11 w-11 place-items-center rounded-xl bg-primary-soft text-primary">{{ icon(ic, 'h-5 w-5') }}</span>
+      <span class="badge badge-neutral font-mono">{{ kind }}</span>
+    </div>
+    <h2 class="mt-5 text-title">{{ title }}</h2>
+    <p class="mt-1.5 flex-1 text-sm text-muted">{{ text }}</p>
+    <span class="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-primary">{{ icon('download', 'h-4 w-4 transition-transform duration-300 group-hover:translate-y-0.5') }}Download</span>
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

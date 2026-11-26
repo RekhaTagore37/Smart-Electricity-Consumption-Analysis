@@ -1,0 +1,59 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import page_header, field, modal %}
+{% block title %}Settings{% endblock %}
+{% block page_id %}settings{% endblock %}
+{% block content %}
+{% call page_header('Settings', 'Manage your account and households.') %}{% endcall %}
+
+<div class="grid gap-6 lg:grid-cols-[1fr_1.4fr]">
+  <section class="card card-pad" data-animate="item" aria-labelledby="acc-title">
+    <h2 id="acc-title" class="section-title">Account</h2>
+    <p class="mt-1 text-caption text-muted">{{ current_user.email }} · {{ current_user.role|title }}</p>
+    <form id="account-form" class="mt-5 space-y-4" novalidate>
+      <div class="banner banner-danger" data-form-error hidden role="alert"><span data-form-error-text></span></div>
+      {{ field('name', 'Full name', 'text', current_user.name, attrs='required minlength="2" maxlength="120" autocomplete="name"') }}
+      <div class="divider !my-6"></div>
+      <p class="text-sm font-semibold">Change password <span class="font-normal text-muted">(optional)</span></p>
+      {{ field('current_password', 'Current password', 'password', '', attrs='autocomplete="current-password"') }}
+      {{ field('new_password', 'New password', 'password', '', 'At least 8 characters with letters and numbers.', attrs='minlength="8" maxlength="128" autocomplete="new-password" data-password-strength') }}
+      <button type="submit" class="btn btn-primary">Save account</button>
+    </form>
+  </section>
+
+  <section class="card" id="households" data-animate="item" aria-labelledby="hh-title">
+    <div class="flex items-center justify-between border-b border-line px-5 py-4 sm:px-6">
+      <div><h2 id="hh-title" class="section-title">Households</h2><p class="text-caption text-muted">Each household has its own readings, limit and tariff.</p></div>
+      <button type="button" class="btn btn-primary btn-sm" data-new-household>{{ icon('plus', 'h-4 w-4') }}Add</button>
+    </div>
+    <ul class="divide-y divide-line" data-household-list>
+      <li class="px-6 py-5"><div class="skeleton h-4 w-1/3"></div></li>
+    </ul>
+  </section>
+</div>
+
+{% call modal('household-modal', 'Household') %}
+<form id="household-form" class="space-y-4" novalidate>
+  <input type="hidden" name="id">
+  <div class="banner banner-danger" data-form-error hidden role="alert"><span data-form-error-text></span></div>
+  {{ field('name', 'Name', 'text', '', attrs='required minlength="2" maxlength="120"', placeholder='e.g. My Home') }}
+  <div class="grid gap-4 sm:grid-cols-2">
+    {{ field('state', 'State', 'text', 'Telangana', attrs='required minlength="2" maxlength="80"') }}
+    {{ field('connection_number', 'Service connection no.', 'text', '', attrs='maxlength="60"', placeholder='Optional') }}
+    {{ field('threshold_units', 'Monthly limit (units)', 'number', config.DEFAULT_THRESHOLD_UNITS|int, 'Alerts trigger against this limit.', attrs='required min="1" max="10000" step="1"') }}
+    <div class="field" data-field="tariff_plan_id">
+      <label class="label" for="f-tariff">Tariff plan</label>
+      <select class="select" id="f-tariff" name="tariff_plan_id">
+        <option value="">Default plan</option>
+        {% for p in plans %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+      </select>
+      <p class="field-error" hidden></p>
+    </div>
+  </div>
+  <div class="flex justify-end gap-2 pt-2">
+    <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+    <button type="submit" class="btn btn-primary">Save household</button>
+  </div>
+</form>
+{% endcall %}
+{% endblock %}
